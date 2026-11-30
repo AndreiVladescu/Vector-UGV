@@ -25,6 +25,7 @@ JSON API (all POST bodies JSON; with the token parameter set, every request need
                                     with the legs off (sitting); progress and results in state.cal
   POST /api/calibrate/save          store that leg's new calibration in its flash
   POST /api/lte {on}                the LTE module's supply, through the IO MCU
+  POST /api/camera_net {name}       switch the AI camera's network (names from the overlay's nets)
   GET  /api/snapshot                the latest annotated camera frame, JPEG
   GET  /api/overlay                 server-sent events: yolo_node's overlay (boxes, masks) as it comes,
                                     for the page to draw over the video
@@ -85,6 +86,7 @@ class Operator(Node):
         self.cmd_pub = self.create_publisher(Twist, 'cmd_vel/teleop', 10)
         self.home_pub = self.create_publisher(GeoPoint, 'home/set', 10)
         self.hb_pub = self.create_publisher(Empty, 'operator/heartbeat', 10)
+        self.net_pub = self.create_publisher(String, 'yolo/set_network', 2)
         self.mission_pub = self.create_publisher(GeoPath, 'mission', 10)
         self.sentinel = self.create_client(Trigger, 'gait_node/sentinel')
         self.wake = self.create_client(Trigger, 'gait_node/wake')
@@ -550,6 +552,12 @@ def handler(node, page, icons):
                 why = node.save_calibration()
                 if why:
                     return self.reply(409, {'error': why})
+            elif path == '/api/camera_net':
+                name = str(body.get('name', ''))
+                if not name:
+                    return self.reply(400, {'error': 'name'})
+                node.net_pub.publish(String(data=name))
+                ok = True
             elif path == '/api/lte':
                 ok = node.call(node.lte, SetBool.Request(data=bool(body.get('on', False))))
             elif path == '/api/estop':

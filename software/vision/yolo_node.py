@@ -13,7 +13,8 @@ This node reads those raw I420 frames, keeps only the newest, and publishes
   ~/debug/compressed  annotated JPEG at debug_rate, for Foxglove
   ~/overlay      std_msgs/String, JSON for the operator page to draw over the video: frame size and
                  per object id, class, score, box, ToF distance, and the mask as a small PNG (alpha)
-                 over the box
+                 over the box; with the AI camera also its networks, the one running and whether it's loading
+  ~/set_network  std_msgs/String in: switch the AI camera to another of its networks (camera_control)
 With stream set (e.g. rtsp://127.0.0.1:8554/yolo) every frame also goes out as H.264 to MediaMTX,
 which serves it as RTSP (VLC) and WebRTC (a browser, port 8889): the camera's own frames, drawn
 over by the page, or with stream_overlay the annotated ones (the Pi then converts and draws every
@@ -121,6 +122,8 @@ class YoloNode(Node):
         super().__init__('yolo')
         model = self.declare_parameter('model', 'yolo26n-seg-320.onnx').value
         sensor = self.declare_parameter('sensor', '127.0.0.1:9001').value
+        chost, cport = self.declare_parameter('camera_control', '127.0.0.1:9002').value.split(':')
+        self.camera_control, self.control_sock = (chost, int(cport)), socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         conf = self.declare_parameter('conf', 0.35).value
         rate = self.declare_parameter('rate', 15.0).value
         self.debug_rate = self.declare_parameter('debug_rate', 2.0).value
@@ -157,11 +160,16 @@ class YoloNode(Node):
         self.dbg_pub = self.create_publisher(CompressedImage, '~/debug/compressed', 2)
         self.det3_pub = self.create_publisher(Detection3DArray, '~/detections_3d', 10)
         self.overlay_pub = self.create_publisher(String, '~/overlay', 2)
+        self.create_subscription(String, '~/set_network', self.on_set_network, 2)
         self.create_subscription(Image, '/nose/tof/depth', self.on_depth, qos_profile_sensor_data)
         self.stats = {'n': 0, 'infer': 0.0, 'lat': 0.0, 't0': time.monotonic(), 'cam0': 0}
         self.last_dbg = 0.0
         self.create_timer(1.0 / rate, self.tick)
         self.get_logger().info(f'{model} ({self.model.task}) at {self.model.size} px, up to {rate} Hz')
+
+    def on_set_network(self, msg):
+        self.get_logger().info(f'asking the camera for network {msg.data}')
+        self.control_sock.sendto(json.dumps({'net': msg.data}).encode(), self.camera_control)
 
     def fov(self, w, h):
         """(horizontal, vertical) view of a w x h frame, square pixels."""
@@ -236,7 +244,10 @@ class YoloNode(Node):
             self.mask_pub.publish(Image(header=header, height=mask.shape[0], width=mask.shape[1],
                                         encoding='mono8', step=mask.shape[1], data=mask.tobytes()))
 
-        self.overlay_pub.publish(String(data=json.dumps(self.overlay(w, h, boxes, scores, classes, masks, ids, dists))))
+        ov = self.overlay(w, h, boxes, scores, classes, masks, ids, dists)
+        if dets is not None:
+            ov.update({k: dets[k] for k in ('net', 'nets', 'loading') if k in dets})
+        self.overlay_pub.publish(String(data=json.dumps(ov)))
 
         annotated = None
         if self.stream and self.stream_overlay:

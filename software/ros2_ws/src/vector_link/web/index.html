@@ -38,6 +38,7 @@
   #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
   #overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   #novideo { position: absolute; inset: 0; display: grid; place-items: center; color: var(--faint); letter-spacing: .08em; }
+  #novideo.busy { z-index: 1; background: rgba(0, 0, 0, .55); color: var(--text); letter-spacing: 0; text-align: center; }
   .vignette { position: absolute; inset: 0; pointer-events: none;
               background: linear-gradient(to bottom, rgba(0,0,0,.55), transparent 22%, transparent 62%, rgba(0,0,0,.7)); }
 
@@ -159,6 +160,9 @@
   #hud { position: fixed; top: calc(96px + var(--safe-t)); left: var(--gap); z-index: 4; display: flex; flex-direction: column; gap: 6px;
          max-height: calc(100vh - 330px); overflow: hidden; }
   #objects { display: flex; flex-direction: column; gap: 6px; }
+  #netSeg { width: 190px; padding: 3px; background: rgba(10, 13, 18, .8); }  /* readable on a bright picture */
+  #netSeg button { color: var(--text); opacity: .6; }
+  #netSeg button.on { opacity: 1; }
   /* data tiles, picked in the tiles menu */
   #tiles { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
   .tile { padding: 7px 12px; border-radius: 12px; min-width: 120px; background: rgba(10, 13, 18, .8); }
@@ -300,7 +304,7 @@
   <div class="banner" id="lostBanner">No radio or operator: the robot sat down. Press Wake when ready.</div>
 </div>
 
-<div id="hud"><div id="tiles"></div><div id="objects"></div></div>
+<div id="hud"><div id="tiles"></div><div class="seg glass" id="netSeg" hidden></div><div id="objects"></div></div>
 
 <div class="dock" id="leftDock">
   <div class="glass" id="miniBox" title="open the map"><div id="mini"></div><div id="miniN">N</div><div id="miniInfo"></div></div>
@@ -1451,7 +1455,7 @@ function render(s) {
   updateMini(s);
 }
 // ---- video: WebRTC from MediaMTX (WHEP), the camera's own frames; boxes and masks drawn here on top ----
-let videoRetry = 0, videoUp = false, pc = null;
+let videoRetry = 0, videoUp = false, pc = null, lastVideoTime = -1, lastVideoMove = 0;
 async function connectVideo(url) {
   if (pc) pc.close();
   pc = new RTCPeerConnection();
@@ -1474,8 +1478,9 @@ async function connectVideo(url) {
   if (!r.ok) throw new Error('whep ' + r.status);
   await pc.setRemoteDescription({type: 'answer', sdp: await r.text()});
   videoUp = true;
+  lastVideoMove = Date.now();  // a few seconds for the first frame before the stall check counts
 }
-$('video').onplaying = () => { $('novideo').style.display = 'none'; };
+$('video').onplaying = () => { if (!switching) $('novideo').style.display = 'none'; };
 
 // the overlay arrives ahead of the video (encoding, jitter buffer): held back by overlay_delay ms
 const overlays = [], overlayDelay = +(params.get('overlay_delay') ?? 150);
@@ -1498,9 +1503,45 @@ function prepareMasks(o) {  // each mask PNG (white, mask as alpha) tinted in it
   }
 }
 const overlayEvents = new EventSource(api('overlay'));
+// the AI camera's networks: a switch, shown when there's more than one. Loading another network
+// into the camera stops its frames for a minute or more, so the page says so over the video.
+let netShown = '', switching = null;
+function showSwitching() {
+  const nv = $('novideo');
+  nv.classList.toggle('busy', !!switching);
+  if (switching) {
+    nv.textContent = switching.to === 'off' ? 'Camera without a network…'
+      : `Loading ${switching.to} onto the camera: the video is back in about a minute`;
+    nv.style.display = '';
+  } else {
+    nv.textContent = 'NO VIDEO';
+    if (videoUp) nv.style.display = 'none';
+  }
+}
+function renderNets(o) {
+  const seg = $('netSeg'), nets = o.nets || [];
+  if (switching && o.net === switching.to && !o.loading) { switching = null; showSwitching(); }
+  seg.hidden = nets.length < 2;
+  const key = nets.join() + '|' + o.net + '|' + o.loading + '|' + (switching && switching.to);
+  if (seg.hidden || key === netShown) return;
+  netShown = key;
+  const busy = n => switching ? n === switching.to : n === o.net && o.loading;
+  seg.innerHTML = nets.map(n => `<button data-n="${n}" class="${(switching ? n === switching.to : n === o.net) ? 'on' : ''}">` +
+    (busy(n) ? 'loading…' : n[0].toUpperCase() + n.slice(1)) + '</button>').join('');
+  seg.querySelectorAll('button').forEach(b => b.onclick = async () => {
+    if (b.dataset.n === o.net && !switching) return;
+    if (await post('camera_net', {name: b.dataset.n}, 'Camera: ' + b.dataset.n)) {
+      switching = {to: b.dataset.n, from: o.net};
+      netShown = '';
+      showSwitching();
+      renderNets(o);
+    }
+  });
+}
 overlayEvents.onmessage = e => {
   try {
     const o = JSON.parse(e.data);
+    renderNets(o);
     o.at = performance.now();
     prepareMasks(o);
     overlays.push(o);
@@ -1561,8 +1602,14 @@ async function poll() {
     $('ping').style.color = ms < 150 ? '' : ms < 400 ? COL.warn : COL.err;
     if (r.ok) {
       const s = await r.json();
+      const v = $('video');  // a stream that stopped can stay 'connected' for half a minute: watch the frames
+      if (v.currentTime !== lastVideoTime) { lastVideoTime = v.currentTime; lastVideoMove = Date.now(); }
+      else if (videoUp && document.visibilityState === 'visible' && Date.now() - lastVideoMove > 3000) {
+        videoUp = false; videoRetry = 0; showSwitching();
+      }
+      if (document.visibilityState !== 'visible') lastVideoMove = Date.now();  // a hidden tab may pause it
       if (!videoUp && s.video && Date.now() > videoRetry) {
-        videoRetry = Date.now() + 10000;
+        videoRetry = Date.now() + (switching ? 3000 : 10000);  // back as soon as the camera is
         connectVideo(location.protocol + '//' + videoHost + s.video).catch(() => { /* no video server yet: again in 10 s */ });
       }
       render(s);

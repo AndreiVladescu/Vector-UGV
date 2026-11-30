@@ -83,6 +83,8 @@ class TestOperatorPage(unittest.TestCase):
         cls.battery = cls.node.create_publisher(BatteryState, '/battery', 10)
         cls.camera = cls.node.create_publisher(CompressedImage, '/yolo/debug/compressed', 10)
         cls.overlay = cls.node.create_publisher(String, '/yolo/overlay', 2)
+        cls.nets = []
+        cls.node.create_subscription(String, '/yolo/set_network', lambda m: cls.nets.append(m.data), 2)
         # stands in for gait_node's parameters
         cls.gait = rclpy.create_node('gait_node')
         cls.gait.declare_parameter('gait', 'tripod')
@@ -267,6 +269,12 @@ class TestOperatorPage(unittest.TestCase):
         self.assertEqual(json.loads(line[6:]), sent)
         r.close()
         self.assertEqual(request('/api/overlay', key='wrong')[0], 403)
+
+    def test_camera_net(self):
+        self.assertEqual(request('/api/camera_net', {})[0], 400)
+        self.assertEqual(request('/api/camera_net', {'name': 'masks'})[0], 200)
+        self.spin(0.5)
+        self.assertEqual(self.nets, ['masks'])
 
     def test_io_panel(self):
         self.assertIsNone(json.loads(request('/api/state')[1])['io'])
