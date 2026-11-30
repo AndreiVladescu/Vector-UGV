@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The Pi AI Camera with a network running on the IMX500, in place of rpicam-vid.
 
-  imx500_camera.py NETWORK [--width 1920] [--height 960] [--fps 15] [--port 9000] [--dets 127.0.0.1:9001]
+  imx500_camera.py NETWORK [--nets boxes=a.rpk,masks=b.rpk] [--width 1920] [--height 960] [--fps 15]
+                  [--port 9000] [--dets 127.0.0.1:9001] [--control 127.0.0.1:9002]
 
 NETWORK is an .rpk, or a name from /usr/share/imx500-models (ssd_mobilenetv2_fpnlite_320x320_pp).
 Two kinds work: SSD-style detectors with post-processing (_pp), and Ultralytics YOLO exports
@@ -11,7 +12,8 @@ to the .rpk as <name>.txt.
 Serves raw I420 frames on tcp://127.0.0.1:PORT to one reader at a time, like
 `rpicam-vid --codec yuv420 --listen`, and before each frame sends what the sensor found in it as
 one UDP datagram of JSON:
-  {"seq": n, "w": W, "h": H, "new": bool, "dets": [[x1, y1, x2, y2, score, label], ...],
+  {"seq": n, "w": W, "h": H, "new": bool, "net": name, "nets": [names], "loading": bool,
+   "dets": [[x1, y1, x2, y2, score, label], ...],
    "masks": {"rect": [x, y, w, h], "shape": [mh, mw], "objs": [[cx1, cy1, cx2, cy2, base64], ...]}}
 in frame pixels. "masks" (segmentation only) holds each object's soft mask (probability x 255,
 uint8) on the network's prototype grid (mh x mw over rect in the frame), cropped to the cells
@@ -19,6 +21,12 @@ around its box, in the order of dets: the reader scales it up and thresholds it 
 the outline stays smooth. Masks stop where the datagram would pass MAX_MASK_BYTES; those objects
 keep their boxes. The Pi's CPU only copies frames and works out the masks. Loading a network onto the sensor
 takes 1-2 minutes the first time, a few seconds after that.
+
+With --nets the operator page can switch networks, or to "off" (video only, no detections):
+{"net": name} on the control port stops the camera, loads that network and starts again, in
+seconds once the camera has it cached ("loading" is true until its first result). The choice is
+kept in --state for the next start. The IMX500 takes inputs up to 640 wide: a 768 or 960 wide
+network loads and then gives no results (logged after 10 minutes).
 
 The frame's shape picks a band of the sensor, centred, as wide as it can be (all 4056 columns for
 anything wider than 4:3): the stream shows that band and the network sees the same band, so a 2:1
@@ -31,12 +39,14 @@ import json
 import os
 import socket
 import threading
+import time
 
 import numpy as np
 from picamera2 import Picamera2
 from picamera2.devices import IMX500
 
 MODELS = '/usr/share/imx500-models'
+OFF = 'off'  # the switch's choice of no network
 SENSOR = (4056, 3040)  # full resolution, the inference ROI's coordinates
 MAX_MASK_BYTES = 48000  # base64 of all masks: a UDP datagram holds 65507 bytes
 
@@ -119,86 +129,158 @@ def i420(buf, width, height, stride):
     return b''.join(p.tobytes() for p in (y, u, v))
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('network')
-    ap.add_argument('--width', type=int, default=1920)
-    ap.add_argument('--height', type=int, default=960)
-    ap.add_argument('--fps', type=float, default=15)
-    ap.add_argument('--port', type=int, default=9000)
-    ap.add_argument('--dets', default='127.0.0.1:9001')
-    ap.add_argument('--conf', type=float, default=0.35)
-    a = ap.parse_args()
+class Control(threading.Thread):
+    """Switch requests, one UDP datagram each: {"net": name}."""
 
-    rpk = resolve(a.network)
-    imx = IMX500(rpk)  # uploads the network to the sensor
-    labels = (imx.network_intrinsics.labels if imx.network_intrinsics else None) or []
-    txt = os.path.splitext(rpk)[0] + '.txt'
-    if not labels and os.path.exists(txt):
-        labels = [ln.strip() for ln in open(txt) if ln.strip()]
-    size = np.array(imx.get_input_size(), float)  # (width, height)
+    def __init__(self, addr, nets):
+        super().__init__(daemon=True)
+        host, port = addr.split(':')
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.sock.bind((host, int(port)))
+        self.nets, self.want = nets, None
+
+    def run(self):
+        while True:
+            try:
+                name = json.loads(self.sock.recv(1024)).get('net')
+            except (ValueError, AttributeError):
+                continue
+            if name in self.nets:
+                self.want = name
+
+
+def run_network(a, name, nets, server, udp, dest, control):
+    """Load nets[name] onto the sensor and serve frames and detections until another network is asked for."""
+    rpk = nets[name]
     roi = band(a.width, a.height)
-    imx.set_inference_roi_abs(roi)  # the network sees the band the stream shows
-    cam = Picamera2(imx.camera_num)
+    imx, labels, yolo = None, [], False
+    if rpk:  # OFF: the camera alone, no detections
+        imx = IMX500(rpk)  # uploads the network to the sensor (minutes the first time, then cached on the camera)
+        yolo = imx.network_intrinsics is None  # Ultralytics exports carry none; Sony's zoo networks do
+        labels = (imx.network_intrinsics.labels if not yolo else None) or []
+        txt = os.path.splitext(rpk)[0] + '.txt'
+        if not labels and os.path.exists(txt):
+            labels = [ln.strip() for ln in open(txt) if ln.strip()]
+        size = np.array(imx.get_input_size(), float)  # (width, height)
+        imx.set_inference_roi_abs(roi)  # the network sees the band the stream shows
+    cam = Picamera2(imx.camera_num if imx else 0)
     ox, oy = cam.camera_properties['ScalerCropMaximum'][:2]  # ScalerCrop counts from the active area's corner
     crop = (ox + roi[0], oy + roi[1], roi[2], roi[3])
     cam.configure(cam.create_video_configuration(main={'size': (a.width, a.height), 'format': 'YUV420'},
                                                  controls={'FrameRate': a.fps, 'ScalerCrop': crop}, buffer_count=6))
     stride = cam.camera_configuration()['main']['stride']
     cam.start()
+    print(f'{name} ({rpk}): {a.width}x{a.height} at {a.fps} fps, sensor band {roi}', flush=True)
 
     def to_frame(nx, ny, sc):
         """Network coordinates (0..1 over the band) to frame pixels, through the crop the ISP really used."""
         sx, sy = ox + roi[0] + np.asarray(nx) * roi[2], oy + roi[1] + np.asarray(ny) * roi[3]
         return (sx - sc[0]) * a.width / sc[2], (sy - sc[1]) * a.height / sc[3]
+
+    seq, dets, mask = 0, [], None
+    t0, first, warned = time.monotonic(), imx is None, False
+    try:
+        while control is None or control.want in (None, name):
+            req = cam.capture_request()
+            try:
+                md = req.get_metadata()
+                sc = md['ScalerCrop']
+                out = imx.get_outputs(md, add_batch=True) if imx else None
+                if out is not None and not first:
+                    first = True
+                    print(f'first network result after {time.monotonic() - t0:.0f} s', flush=True)
+                elif out is None and not first and not warned and time.monotonic() - t0 > 600:
+                    warned = True  # a network the sensor won't run (too big) loads and then stays silent
+                    print('no network result in 10 minutes: is the network too big for the sensor?', flush=True)
+                if out is not None:  # no new result for this frame: the last one still stands
+                    dets, mask = [], None
+                    if len(out) == 5:  # YOLO seg: boxes xyxy in input pixels, scores, labels, coefficients, protos
+                        keep = out[1][0] >= a.conf
+                        boxes, scores, classes = out[0][0][keep], out[1][0][keep], out[2][0][keep]
+                        order = np.argsort(-scores)
+                        boxes, scores, classes = boxes[order], scores[order], classes[order]
+                        proto = out[4][0]
+                        (x1, x2), (y1, y2) = to_frame([0, 1], [0, 1], sc)
+                        x, y = round(float(x1)), round(float(y1))
+                        mask = {'rect': [x, y, round(float(x2)) - x, round(float(y2)) - y],
+                                'shape': list(proto.shape[1:]),
+                                'objs': yolo_masks(boxes, out[3][0][keep][order], proto, size)}
+                        norm = boxes[:, [1, 0, 3, 2]] / size[[1, 0, 1, 0]]  # to (y0, x0, y1, x1) relative
+                    elif yolo:  # YOLO detect: xyxy in input pixels, scores, labels, count
+                        keep = out[1][0] >= a.conf
+                        norm = out[0][0][keep][:, [1, 0, 3, 2]] / size[[1, 0, 1, 0]]
+                        scores, classes = out[1][0][keep], out[2][0][keep]
+                    else:  # SSD-style: (y0, x0, y1, x1) relative
+                        keep = out[1][0] >= a.conf
+                        norm, scores, classes = out[0][0][keep], out[1][0][keep], out[2][0][keep]
+                    fx, fy = to_frame(np.clip(norm[:, [1, 3]], 0, 1), np.clip(norm[:, [0, 2]], 0, 1), sc)
+                    for (x1, x2), (y1, y2), s, c in zip(fx, fy, scores, classes):
+                        c = int(c)
+                        dets.append([round(float(x1), 1), round(float(y1), 1), round(float(x2), 1),
+                                     round(float(y2), 1), round(float(s), 3), labels[c] if c < len(labels) else str(c)])
+                msg = {'seq': seq, 'w': a.width, 'h': a.height, 'dets': dets, 'new': out is not None,
+                       'net': name, 'nets': list(nets), 'loading': not first}
+                if mask:
+                    msg['masks'] = mask
+                udp.sendto(json.dumps(msg).encode(), dest)
+                frame = i420(req.make_buffer('main'), a.width, a.height, stride)
+            finally:
+                req.release()
+            server.send(frame)
+            seq += 1
+    finally:
+        cam.stop()
+        cam.close()
+    return control.want
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('network', help='an .rpk, a name from /usr/share/imx500-models, or a name from --nets')
+    ap.add_argument('--nets', default='', help='name=network,... the operator page can switch between')
+    ap.add_argument('--width', type=int, default=1920)
+    ap.add_argument('--height', type=int, default=960)
+    ap.add_argument('--fps', type=float, default=15)
+    ap.add_argument('--port', type=int, default=9000)
+    ap.add_argument('--dets', default='127.0.0.1:9001')
+    ap.add_argument('--control', default='127.0.0.1:9002')
+    ap.add_argument('--state', default=os.path.expanduser('~/.local/state/vector/camera_net'),
+                    help='remembers the network last switched to')
+    ap.add_argument('--conf', type=float, default=0.35)
+    a = ap.parse_args()
+
+    nets = dict(n.split('=', 1) for n in a.nets.split(',') if '=' in n)
+    nets = {k: resolve(v) for k, v in nets.items()}
+    if nets:
+        nets[OFF] = None
+    name = a.network if a.network in nets else None
+    if name is None:  # a network outside the list: on its own, named after its file
+        name = os.path.splitext(os.path.basename(a.network))[0]
+        nets.setdefault(name, resolve(a.network))
+    try:
+        saved = open(a.state).read().strip()
+        name = saved if saved in nets else name
+    except OSError:
+        pass
+
     host, port = a.dets.split(':')
     udp, dest = socket.socket(socket.AF_INET, socket.SOCK_DGRAM), (host, int(port))
     server = Server(a.port)
     server.start()
-    print(f'{rpk}: {a.width}x{a.height} at {a.fps} fps on :{a.port}, sensor band {roi}, detections to {a.dets}',
+    control = Control(a.control, nets)
+    control.start()
+    print(f'frames on :{a.port}, detections to {a.dets}, switching on {a.control} between {", ".join(nets)}',
           flush=True)
-
-    seq, dets, mask = 0, [], None
     while True:
-        req = cam.capture_request()
+        name = run_network(a, name, nets, server, udp, dest, control)
+        control.want = None
         try:
-            md = req.get_metadata()
-            sc = md['ScalerCrop']
-            out = imx.get_outputs(md, add_batch=True)
-            if out is not None:  # no new result for this frame: the last one still stands
-                dets, mask = [], None
-                if len(out) == 5:  # YOLO seg: boxes xyxy in input pixels, scores, labels, coefficients, protos
-                    keep = out[1][0] >= a.conf
-                    boxes, scores, classes = out[0][0][keep], out[1][0][keep], out[2][0][keep]
-                    order = np.argsort(-scores)
-                    boxes, scores, classes = boxes[order], scores[order], classes[order]
-                    proto = out[4][0]
-                    (x1, x2), (y1, y2) = to_frame([0, 1], [0, 1], sc)
-                    x, y = round(float(x1)), round(float(y1))
-                    mask = {'rect': [x, y, round(float(x2)) - x, round(float(y2)) - y], 'shape': list(proto.shape[1:]),
-                            'objs': yolo_masks(boxes, out[3][0][keep][order], proto, size)}
-                    norm = boxes[:, [1, 0, 3, 2]] / size[[1, 0, 1, 0]]  # to (y0, x0, y1, x1) relative
-                elif out[0].shape[-1] == 4 and out[0][0].max() > 1.5:  # YOLO detect: xyxy in input pixels
-                    keep = out[1][0] >= a.conf
-                    norm = out[0][0][keep][:, [1, 0, 3, 2]] / size[[1, 0, 1, 0]]
-                    scores, classes = out[1][0][keep], out[2][0][keep]
-                else:  # SSD-style: (y0, x0, y1, x1) relative
-                    keep = out[1][0] >= a.conf
-                    norm, scores, classes = out[0][0][keep], out[1][0][keep], out[2][0][keep]
-                fx, fy = to_frame(np.clip(norm[:, [1, 3]], 0, 1), np.clip(norm[:, [0, 2]], 0, 1), sc)
-                for (x1, x2), (y1, y2), s, c in zip(fx, fy, scores, classes):
-                    c = int(c)
-                    dets.append([round(float(x1), 1), round(float(y1), 1), round(float(x2), 1), round(float(y2), 1),
-                                 round(float(s), 3), labels[c] if c < len(labels) else str(c)])
-            msg = {'seq': seq, 'w': a.width, 'h': a.height, 'dets': dets, 'new': out is not None}
-            if mask:
-                msg['masks'] = mask
-            udp.sendto(json.dumps(msg).encode(), dest)
-            frame = i420(req.make_buffer('main'), a.width, a.height, stride)
-        finally:
-            req.release()
-        server.send(frame)
-        seq += 1
+            os.makedirs(os.path.dirname(a.state), exist_ok=True)
+            with open(a.state, 'w') as f:
+                f.write(name + '\n')
+        except OSError:
+            pass
+        print(f'switching to {name}', flush=True)
 
 
 if __name__ == '__main__':

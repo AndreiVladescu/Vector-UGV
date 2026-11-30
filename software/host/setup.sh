@@ -7,9 +7,11 @@
 #   "" = none); LTE_AT=/dev/ttyUSB2 for the modem's signal ("" = default, don't ask it)
 #   On the carrier: IO=/dev/ttyAMA2 (the IO MCU on UART2) with ELRS=io and GNSS="", IMU=true
 #   DEMO=true: the operator page demo instead of the robot (no hardware needed)
-#   CAMERA_NET: the network the AI camera runs itself, an .rpk or a name from /usr/share/imx500-models
-#   (default YOLO11n-seg from export_imx.sh when installed, else ssd_mobilenetv2_fpnlite_320x320_pp);
-#   YOLO on the CPU only stands in. "" = YOLO on the CPU for every frame
+#   CAMERA_NETS=boxes=a.rpk,masks=b.rpk: the networks the operator page switches between (and off);
+#   default the YOLO11n detector and YOLO11n-seg from software/vision/export_imx.sh when installed.
+#   CAMERA_NET: the one to start with, a name from that list, an .rpk or a name from
+#   /usr/share/imx500-models (else ssd_mobilenetv2_fpnlite_320x320_pp); YOLO on the CPU only
+#   stands in. "" = YOLO on the CPU for every frame
 # Installs: Docker (with a sane open-files limit), CAN bring-up, the camera service, the
 # stack as a systemd service, and the hardware watchdog. Images are built separately.
 set -euo pipefail
@@ -31,8 +33,14 @@ LTE_AT=${LTE_AT:-}
 IO=${IO:-}
 IMU=${IMU:-false}
 DEMO=${DEMO:-false}
-YOLO_RPK=/usr/local/share/imx500-models/yolo11n-seg-320x640-p2.rpk  # from software/vision/export_imx.sh
-CAMERA_NET=${CAMERA_NET-$([[ -f $YOLO_RPK ]] && echo $YOLO_RPK || echo ssd_mobilenetv2_fpnlite_320x320_pp)}
+# the operator page switches between these (and off); built by software/vision/export_imx.sh
+NETS_DIR=/usr/local/share/imx500-models
+default_nets=""
+[[ -f $NETS_DIR/yolo11n-320x640.rpk ]] && default_nets+="boxes=$NETS_DIR/yolo11n-320x640.rpk,"
+[[ -f $NETS_DIR/yolo11n-seg-320x640-p2.rpk ]] && default_nets+="masks=$NETS_DIR/yolo11n-seg-320x640-p2.rpk,"
+CAMERA_NETS=${CAMERA_NETS-${default_nets%,}}
+default_net=${CAMERA_NETS%%=*}
+CAMERA_NET=${CAMERA_NET-${default_net:-ssd_mobilenetv2_fpnlite_320x320_pp}}
 
 command -v docker >/dev/null || apt-get install -y docker.io docker-compose
 [[ -z $CAMERA_NET ]] || dpkg -s imx500-all imx500-tools python3-picamera2 >/dev/null 2>&1 || apt-get install -y imx500-all imx500-tools python3-picamera2
@@ -57,6 +65,7 @@ COMPOSE_PROFILES=$PROFILES
 CAMERA_WIDTH=$CAMERA_WIDTH
 CAMERA_HEIGHT=$CAMERA_HEIGHT
 CAMERA_NET=$CAMERA_NET
+CAMERA_NETS=$CAMERA_NETS
 GNSS_PORT=$GNSS
 NAV=$NAV
 LINKS=$LINKS
@@ -150,7 +159,7 @@ StartLimitIntervalSec=0
 [Service]
 User=$USER_NAME
 EnvironmentFile=/etc/vector.env
-ExecStart=/bin/sh -c 'if [ -n "\$\$CAMERA_NET" ]; then exec /usr/bin/python3 $REPO/software/host/imx500_camera.py \$\$CAMERA_NET --width \$\$CAMERA_WIDTH --height \$\$CAMERA_HEIGHT; else exec /usr/bin/rpicam-vid -t 0 -n --width \$\$CAMERA_WIDTH --height \$\$CAMERA_HEIGHT --framerate 15 --codec yuv420 --listen -o tcp://127.0.0.1:9000; fi'
+ExecStart=/bin/sh -c 'if [ -n "\$\$CAMERA_NET" ]; then exec /usr/bin/python3 $REPO/software/host/imx500_camera.py \$\$CAMERA_NET --nets=\$\$CAMERA_NETS --width \$\$CAMERA_WIDTH --height \$\$CAMERA_HEIGHT; else exec /usr/bin/rpicam-vid -t 0 -n --width \$\$CAMERA_WIDTH --height \$\$CAMERA_HEIGHT --framerate 15 --codec yuv420 --listen -o tcp://127.0.0.1:9000; fi'
 Restart=always
 RestartSec=1
 [Install]
