@@ -10,13 +10,14 @@ Both ends of a cable use the same footprint and pin order.
 | J-BAT | Pack → Power board | XT60 | VBAT (≈20 A peak) |
 | J-BAL | Pack → Power board | JST-XH 5-pin | Cell taps C0–C4 |
 | J-NTC | Pack → Power board | JST-PH 2-pin | cell NTC (DIY pack only) |
-| J-USBC | Panel → Power board | panel-mount USB-C receptacle with a pigtail to a JST-XH 6-pin on the board | PD charge input, 20 V, the only charge input; see below |
+| J-USBC | Outside → Power board | USB-C receptacle on the board (GCT USB4125-GF-A), power only | PD charge input, 20 V, the only charge input; see below |
 | J-PWRBTN | Panel → Power board | JST-PH 2-pin | momentary power button |
 | J-LEGPWR-L / -R | Power board → Side board | XT30 (PCB: XT30PW-M) | VBAT (~13 A peak each) |
 | J-SYSPWR | Power board → Carrier | XT30 (PCB: XT30PW-M) | VBAT; the carrier makes 5 V itself |
 | J-USBDEV | Carrier → laptop | USB-C receptacle | CM5 USB 2.0 for rpiboot, data only |
-| J-SYSCTL | Power board ↔ Carrier | JST-XH 10-pin | the power board's CAN stub and its control lines in one cable; see below |
+| J-SYSCTL | Power board ↔ Carrier | JST-XH 6-pin | the power board's control lines to the carrier; see below |
 | J-CAN (×2) | Carrier ↔ side boards | JST-XH 4-pin | CANH, CANL, GND, ESTOP_N |
+| J-CAN (power) | Power board → CAN bus | JST-XH 4-pin, the J-CAN pinout (power board J101) | the power MCU on the bus, and ESTOP_N; where it plugs in is TBD, see below |
 | J-SERVO (×9 per side) | Side board → servo | 2.54 mm header 1×04, three per leg as a 3×4 block | GND, V+ (6 V), PWM, POT |
 | J-TOF (×3 per side) | Side board → ToF | 2.54 mm header 1×04 | 3V3, GND, SDA, SCL |
 | J-SWD (per MCU) | Debug | side board: 1 mm pads for PCBite probes (SWDIO, SWCLK, NRST) plus one shared 2.54 mm 1×02 (3V3, GND) per board; carrier and power board: TC2050 | SWDIO, SWCLK, NRST, 3V3, GND |
@@ -35,9 +36,10 @@ Board-to-board cables are JST-XH (2.5 mm, horizontal headers). JST-GH stays only
 
 ```
 [120Ω] L3 ─ L2 ─ L1 ── J-CAN ── CARRIER (pass-through) ── J-CAN ── R1 ─ R2 ─ R3 [120Ω]
-                                     │ J-SYSCTL pins 1–4, stub < 30 cm
-                                POWER BOARD
+                                POWER BOARD ── J-CAN (power), TBD
 ```
+
+TBD: the power board's J101 has no mate yet. The carrier's two J-CAN both go to the side boards, so the power board needs a third J-CAN on the carrier (a stub under 30 cm) or a place at one end of the bus, with the 120 Ω there.
 
 J-CAN pinout (JST-XH 4-pin):
 
@@ -50,35 +52,20 @@ J-CAN pinout (JST-XH 4-pin):
 
 ## J-SYSCTL pinout
 
-JST-XH 10-pin (board: S10B-XH-A-1, horizontal) on the power board and the carrier, straight 1:1 cable. Pins 1–4 are J-CAN's, in the same order: the power board's stub off the CAN bus, plus the e-stop line. Twist CANH with CANL.
+JST-XH 6-pin (board: S6B-XH-A-1, horizontal): power board J102, carrier J502, straight 1:1 cable. The power board's CAN goes on its own J-CAN (J101), not in this cable.
 
 | Pin | Signal | Direction | Notes |
 |---|---|---|---|
-| 1 | CANH | bus | |
-| 2 | CANL | bus | |
-| 3 | GND | | |
+| 1 | GND | | |
+| 2 | SHUTDOWN_REQ_N | power → CM5 | `gpio-shutdown` overlay: low = shut down |
+| 3 | HALTED | CM5 → power | `gpio-poweroff` overlay: high once halted; 100k pull-down on the power board |
 | 4 | ESTOP_N | power → all | open drain from the power MCU, pulled up on every leg cell; the carrier passes it to both J-CAN pin 4 and to CM5 GPIO24, so ROS sees the hardware stop |
-| 5 | SHUTDOWN_REQ_N | power → CM5 | `gpio-shutdown` overlay: low = shut down |
-| 6 | HALTED | CM5 → power | `gpio-poweroff` overlay: high once halted; 100k pull-down on the power board |
-| 7 | 5V_EN | power → carrier | the carrier's 5 V buck EN: pulled up on the carrier, pulled low by the power board to keep the CM5 off |
-| 8 | 5V_PG | carrier → power | the 5 V buck's PG |
-| 9 | GND | | |
-| 10 | spare | | not connected on either board |
+| 5 | 5V_EN | power → carrier | the carrier's 5 V buck EN (BUCK_EN in its schematic): pulled up on the carrier, pulled low by the power board to keep the CM5 off |
+| 6 | 5V_PG | carrier → power | the 5 V buck's PG (BUCK_PG) |
 
 ## J-USBC pinout
 
-A panel-mount USB-C receptacle (power only) with a short pigtail to a JST-XH 6-pin on the power board (S6B-XH-A-1). The CYPD3177 on the board needs both CC lines, so the panel part has to bring out VBUS, GND, CC1 and CC2; a two-wire (VBUS/GND only) USB-C socket can't negotiate 20 V. VBUS and GND get two pins each (3 A, the XH limit per pin).
-
-| Pin | Signal |
-|---|---|
-| 1 | VBUS |
-| 2 | VBUS |
-| 3 | CC1 |
-| 4 | CC2 |
-| 5 | GND |
-| 6 | GND |
-
-Keep the pigtail short (≤ 15 cm). The VBUS TVS sits on the board at the connector.
+A power-only USB-C receptacle on the power board (J301, GCT USB4125-GF-A, horizontal): VBUS and GND on two pins each, CC1 and CC2 to the CYPD3177, which needs both to negotiate 20 V. The board edge with J301 has to line up with an opening in the body. The VBUS TVS sits next to it.
 
 ## J-NOSE pinout
 
