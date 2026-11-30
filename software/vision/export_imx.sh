@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # YOLO for the AI camera's IMX500, built on an x86 Linux PC (Python 3.12, Java 17+), packaged on the Pi.
-#   software/vision/export_imx.sh                         # yolo11n-seg, 640x320 input, prototypes pooled 2x
-#   MODEL=yolo11n IMGSZ=320 software/vision/export_imx.sh # detection only, 320x320
+#   software/vision/export_imx.sh                         # YOLO11n detection, 640x320 ("boxes")
+#   MODEL=yolo11n-seg software/vision/export_imx.sh       # segmentation, prototypes pooled 2x ("masks")
 #   PI=pi@vector.local software/vision/export_imx.sh      # also package and install it on that Pi
+# The IMX500 takes inputs up to 640 wide: 768 or 960 wide exports fit its memory but give no results.
 # IMGSZ is "size" or "height,width", with the camera frame's shape (2:1: the band the camera service crops).
 # PROTO_POOL shrinks the mask prototypes inside the network: the Pi reads every value of the
 # output through Python, about 30 ms per 216k values, so 480x640 with full prototypes (626k)
@@ -16,7 +17,7 @@
 # it as .txt; set CAMERA_NET to that path in /etc/vector.env and restart vector-camera.
 set -euo pipefail
 
-model=${MODEL:-yolo11n-seg}
+model=${MODEL:-yolo11n}
 size=${IMGSZ:-320,640}
 pool=${PROTO_POOL:-2}
 calib=${CALIB_IMAGES:-200}
