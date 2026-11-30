@@ -12,6 +12,9 @@
 
 ## Hardware
 
-- Schematics for the 10-pin J-SYSCTL (power board J101 + J102, carrier J502) and the J-USBC pigtail header (power board J301), per `interfaces.md`.
+- J-NOSE: the carrier's J904 is numbered like the nose board's J2 (pin 1 = 3V3), mirrored against J1 and `interfaces.md` (pin 1 = LED). With the straight cable into J1, 3V3 lands on the LED pin. Fix the carrier schematic, or fit J2.
+- The power board's J-CAN (J101) has no mate: a third J-CAN on the carrier, or the power board at one end of the bus (`interfaces.md`, CAN bus).
+- Carrier L501 (5 V buck inductor) has no footprint: SRP7050WA-3R3M (Bourns, 3.3 µH, Isat 14 A, 7.9×7.3 mm, the side boards' L201 footprint).
+- Power board review: C303 next to the REGN pin; wider SW1/SW2 copper out of the BQ25798 (3 A on 0.5 mm) and its pads against TI's land pattern; a no-pour area around R217.1 for a clean Kelvin tap; C212.2 has a via in the pad; update the 18 rotated-pad footprints (C201–C212, R201–R211) from the library and rerun DRC.
 - Carrier: layout (CM5 placement and the 90/100 Ω pairs from the CM5 IO board).
 - XT60 / XT30 aren't on Mouser: order from TME.
