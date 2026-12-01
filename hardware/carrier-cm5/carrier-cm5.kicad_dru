@@ -2,3 +2,6 @@
 (rule "USB-C pad field"
 	(condition "A.intersectsCourtyard('J204') || B.intersectsCourtyard('J204') || A.intersectsCourtyard('J203') || B.intersectsCourtyard('J203')")
 	(constraint clearance (min 0.12mm)))
+(rule "NexFET pads"
+	(condition "A.insideCourtyard('Q501') || A.insideCourtyard('Q502')")
+	(constraint clearance (min 0.1mm)))
