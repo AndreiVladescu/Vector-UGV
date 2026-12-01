@@ -777,16 +777,6 @@
 	)
 	(wire
 		(pts
-			(xy 172.085 113.665) (xy 172.085 137.795)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "d2983723-65ec-4b45-b352-77aa720a71a3")
-	)
-	(wire
-		(pts
 			(xy 168.91 175.895) (xy 168.91 202.565)
 		)
 		(stroke
@@ -2199,16 +2189,6 @@
 				(justify right)
 			)
 		)
-		(pin "GPIO_VREF" bidirectional
-			(at 172.085 137.795 90)
-			(uuid "4ed3147d-9f8f-4f3e-8b58-00928ea2dbe3")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
 		(pin "IO_TXD" bidirectional
 			(at 205.105 140.335 0)
 			(uuid "33288225-865b-4a2b-b402-26d6f3c0073b")
@@ -2678,16 +2658,6 @@
 		(pin "ID_SD" bidirectional
 			(at 169.545 113.665 270)
 			(uuid "b6569e8c-af2f-4bf7-a6cd-5b49c214f055")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(pin "GPIO_VREF" bidirectional
-			(at 172.085 113.665 270)
-			(uuid "6294d409-aa73-4d2d-91b6-9cf6f0e6408b")
 			(effects
 				(font
 					(size 1.27 1.27)
