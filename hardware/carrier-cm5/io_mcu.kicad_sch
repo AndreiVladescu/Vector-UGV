@@ -8246,7 +8246,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "1k"
+		(property "Value" "330R"
 			(at 363.22 184.15 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10086,7 +10086,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "Buzzer"
+		(property "Value" "KLJ-5020-5040"
 			(at 327.66 190.5 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10097,7 +10097,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Buzzer_Beeper:MagneticBuzzer_CUI_CMT-8504-100-SMT"
+		(property "Footprint" "carrier-cm5:Buzzer_Keliking_KLJ-5020-5040"
 			(at 325.12 182.88 0)
 			(hide yes)
 			(show_name no)
@@ -10108,7 +10108,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://datasheet.lcsc.com/datasheet/pdf/b6b867d154193407931f5721b369905c.pdf"
 			(at 325.12 182.88 0)
 			(hide yes)
 			(show_name no)
@@ -10121,6 +10121,39 @@
 		)
 		(property "Description" ""
 			(at 325.12 182.88 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Manufacturer" "Keliking"
+			(at 325.12 182.88 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "KLJ-5020-5040"
+			(at 325.12 182.88 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC Part" "C18186308"
+			(at 325.12 182.88 0)
+			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -12109,10 +12142,6 @@
 			)
 		)
 	)
-	(no_connect
-		(at 247.015 122.555)
-		(uuid "0eb743ee-3088-4b6b-a64f-f503f4b59910")
-	)
 	(label "LIDAR_PWM"
 		(at 227.33 152.4 180)
 		(effects
@@ -12715,5 +12744,246 @@
 			(justify left bottom)
 		)
 		(uuid "6804c9e8-a272-4eeb-a3d3-31cfda70cd1e")
+	)
+	(wire
+		(pts
+			(xy 247.015 122.555) (xy 244.475 122.555)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "93b60e98-e6e7-4662-ab60-ebaf32cff485")
+	)
+	(label "LIDAR_PIN2"
+		(at 244.475 122.555 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "e5a649b5-684b-4692-a203-32901a7342d9")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 236.22 101.6 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "93a524d2-4b1b-4f7e-87fe-58d3451d7cf2")
+		(property "Reference" "R612"
+			(at 236.22 97.79 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "1k"
+			(at 236.22 99.695 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 236.22 101.6 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 236.22 101.6 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 236.22 101.6 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "d6ab313d-0666-4a0b-8a1c-6c5ce56871ec")
+		)
+		(pin "2"
+			(uuid "b3533bb9-51a7-4f48-85d6-410e15b8a8e2")
+		)
+		(instances
+			(project "carrier-cm5"
+				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55/dc0c6157-ca13-48c5-94d6-c9851ba60b87"
+					(reference "R612")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Jumper:SolderJumper_2_Bridged")
+		(at 251.46 101.6 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "40c31d6b-8b79-4ab8-b58a-2da6a0f730f5")
+		(property "Reference" "JP606"
+			(at 248.92 96.52 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "closed"
+			(at 248.92 106.68 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Jumper:SolderJumper-2_P1.3mm_Bridged_Pad1.0x1.5mm"
+			(at 251.46 101.6 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 251.46 101.6 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 251.46 101.6 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "7ff62a33-cddc-45a1-991d-6bc1160dc144")
+		)
+		(pin "2"
+			(uuid "0ddba410-ae6a-41b2-8cc6-ff124d2cf578")
+		)
+		(instances
+			(project "carrier-cm5"
+				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55/dc0c6157-ca13-48c5-94d6-c9851ba60b87"
+					(reference "JP606")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 229.87 101.6) (xy 232.41 101.6)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "7f2584bf-4878-408a-9cce-9d6881355a28")
+	)
+	(label "MCU_LIDAR_PWM"
+		(at 229.87 101.6 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "66e93f11-5f12-4bf7-a236-fa91fdd593b6")
+	)
+	(wire
+		(pts
+			(xy 240.03 101.6) (xy 246.38 101.6)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "f9640206-16e3-4fbf-b0d3-0de4ff4b68a5")
+	)
+	(wire
+		(pts
+			(xy 256.54 101.6) (xy 259.08 101.6)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "d62f8efe-10ff-4598-9c8a-3005335cf0fa")
+	)
+	(label "LIDAR_PIN2"
+		(at 259.08 101.6 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "774f62d7-4bf2-4e20-ad6b-e417b15ee0fa")
+	)
+	(text "J-LIDAR pin 2: copy of the motor PWM (LD06/LD19 PWM,\nLDS02RR adapter MOT_EN). Cut JP606 to leave the pin open."
+		(exclude_from_sim no)
+		(at 227.33 109.22 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "f5fb651f-aaad-4eeb-ba04-b346821f806b")
 	)
 )
