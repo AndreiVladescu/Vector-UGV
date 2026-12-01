@@ -77,11 +77,12 @@ Battery protection, USB-C charging and soft power, with a power MCU on CAN. BOM 
   - 2× CSI, 22-pin FFC: CAM0 is the main camera, CAM1 is for a second one (I2C on ID_SC/ID_SD, 2.2k pull-ups)
   - microSD socket (the CM5 Lite boots from it)
   - ELRS and lidar connectors, both on the IO MCU. The lidar is an LDS01RR from a Roborock vacuum (Neato XV-11 protocol, 360 points per turn, 0.15–6 m): its motor is driven by the IO MCU through a low-side FET and held at 300 rpm from the speed in its packets. On the carrier: J-LIDAR (JST-XH 4-pin: 5 V, GND, lidar TX into the MCU through 1k, lidar RX unused) and J-LIDARMOT (JST-XH 2-pin: +5 V and the drain of Q602, an SI2302-TP logic-level N-FET (AO3400A fits the same footprint), gate from PB1 through 1k with 100k to GND, B5819W Schottky across the motor). The lidar's own plugs are JST-PH 2.0, so it needs an adapter cable. ELRS gets the same supply bridges as the GNSS header, 5 V closed by default: most receivers want 5 V, some run from 3.3 V. The lidar is 5 V only and the LoRa module 3.3 V only, so they get no bridges.
-  - a USB-C port for rpiboot, data only: D+/D− to the CM5's USB 2.0, 5.1k on CC, VBUS not connected to the 5 V rail (the CM5 is powered from VBAT, or a bench supply on the XT30). With a CM5 Lite on microSD it's rarely needed
+  - a USB-C port for rpiboot, data only: D+/D− to the CM5's USB 2.0, 5.1k on CC, VBUS not connected to the 5 V rail (the CM5 is powered from VBAT, or a bench supply on the XT30). With a CM5 Lite on microSD it's rarely needed; on the left edge, the rear edge being full (USB-A, USB-C, J-SYSCTL, RJ45)
   - an nRPIBOOT jumper and a 1x3 2.54 mm console UART header (GND, TX, RX)
   - a fan header: 4-pin 2.54 mm footprint (5 V, PWM, GND, tach), not fitted until the fan is chosen
   - an RTC battery
 - **SWD recovery header:** on CM5 GPIOs.
+- **PCB:** 100×100 mm, 4 layers (signal / GND / GND with a +5 V island / signal), JLCPCB JLC04161H-3313 with impedance control: 0.0994 mm 3313 prepreg (εr 4.1) under each outer layer, 1.265 mm core, 1 oz outer and 0.5 oz inner copper, ENIG. That is close to the CM5 IO board's build (0.09 mm), so the pairs stay narrow at the DF40 pads. Pair geometry from a 2D field solve: 90 Ω 0.16 / 0.20 mm (USB, PCIe), 100 Ω 0.127 / 0.20 mm (CSI, Ethernet), 50 Ω single 0.17 mm. Vias 0.45 / 0.2 mm on the pairs and under the USB-C receptacle, 0.6 / 0.3 mm elsewhere.
 - **Antennas:** all go to a printed plate on top via U.FL pigtails, with GNSS as far from LTE as possible.
 
 CM5 UARTs: console, IO MCU, LTE; UART3 is spare. GPIO allocation in `docs/interfaces.md`.

@@ -16,5 +16,6 @@
 - The power board's J-CAN (J101) has no mate: a third J-CAN on the carrier, or the power board at one end of the bus (`interfaces.md`, CAN bus).
 - Carrier L501 (5 V buck inductor) has no footprint: SRP7050WA-3R3M (Bourns, 3.3 µH, Isat 14 A, 7.9×7.3 mm, the side boards' L201 footprint).
 - Power board review: C303 next to the REGN pin; wider SW1/SW2 copper out of the BQ25798 (3 A on 0.5 mm) and its pads against TI's land pattern; a no-pour area around R217.1 for a clean Kelvin tap; C212.2 has a via in the pad; update the 18 rotated-pad footprints (C201–C212, R201–R211) from the library and rerun DRC.
-- Carrier: layout (CM5 placement and the 90/100 Ω pairs from the CM5 IO board).
+- Carrier layout: all pairs are routed (CSI, PCIe, Ethernet, USB3 ×2, USB2 ×3); left: the low-speed and power routing, the LTE supply caps next to the module pins, final pours and silkscreen.
+- Carrier schematic, USB3: U203 has RX on channels 1/2 and TX on 4/5, the reverse of the order at J203, so it can't sit in line and is tapped through vias from the bottom; swap the two halves. HD3SS3220 lane 1 (TX1, RX1) comes out mirrored against J204, so both pairs cross P/N through vias; swapping P and N of TX1 and RX1 at U205 (USB3 allows it) makes them straight.
 - XT60 / XT30 aren't on Mouser: order from TME.
