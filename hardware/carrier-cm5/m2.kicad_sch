@@ -1684,7 +1684,7 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "vector:Bus_M.2_Socket_M"
+		(symbol "carrier-cm5-extra:Bus_M.2_Socket_M_2230_2242"
 			(exclude_from_sim no)
 			(in_bom yes)
 			(on_board yes)
@@ -1711,7 +1711,7 @@
 					)
 				)
 			)
-			(property "Footprint" ""
+			(property "Footprint" "carrier-cm5:M.2_M-Key_2230_2242"
 				(at 0 26.67 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -1766,7 +1766,7 @@
 					)
 				)
 			)
-			(symbol "Bus_M.2_Socket_M_0_1"
+			(symbol "Bus_M.2_Socket_M_2230_2242_0_1"
 				(rectangle
 					(start -22.86 45.72)
 					(end 22.86 -45.72)
@@ -1779,7 +1779,7 @@
 					)
 				)
 			)
-			(symbol "Bus_M.2_Socket_M_1_1"
+			(symbol "Bus_M.2_Socket_M_2230_2242_1_1"
 				(pin power_in line
 					(at -20.32 -48.26 90)
 					(length 2.54)
@@ -3023,42 +3023,6 @@
 					)
 				)
 				(pin passive line
-					(at 25.4 -34.29 180)
-					(length 2.54)
-					(name "GND2260"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "M3"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at 25.4 -31.75 180)
-					(length 2.54)
-					(name "GND2280"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "M4"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
 					(at 25.4 -41.91 180)
 					(length 2.54)
 					(name "S1"
@@ -3134,7 +3098,7 @@
 		)
 		(uuid "af9e8aea-4934-4486-9943-feb59ba96d49")
 	)
-	(text "M.2 M-key 2242"
+	(text "M.2 M-key 2230 / 2242"
 		(exclude_from_sim no)
 		(at 20.32 22.86 0)
 		(effects
@@ -3202,12 +3166,6 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "2c594df5-b06c-44a4-8a25-bd532db30059")
-	)
-	(junction
-		(at 129.54 110.49)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "3b5b0646-752a-4620-b5a8-4fdf5abf54ff")
 	)
 	(junction
 		(at 127 163.195)
@@ -3286,12 +3244,6 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "72066aed-7e0d-43c3-8305-5b50ea87a5bb")
-	)
-	(junction
-		(at 129.54 113.03)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "764e9677-60ac-4bb6-ada2-75c903d24549")
 	)
 	(junction
 		(at 105.41 25.4)
@@ -3781,16 +3733,6 @@
 	)
 	(wire
 		(pts
-			(xy 127 107.95) (xy 129.54 107.95)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "3bccd696-82c9-46f0-b247-efae27181daa")
-	)
-	(wire
-		(pts
 			(xy 185.42 157.48) (xy 190.5 157.48)
 		)
 		(stroke
@@ -4021,16 +3963,6 @@
 	)
 	(wire
 		(pts
-			(xy 127 110.49) (xy 129.54 110.49)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "7e417372-eb8b-43b1-bf1f-818652240967")
-	)
-	(wire
-		(pts
 			(xy 44.45 164.465) (xy 44.45 163.195)
 		)
 		(stroke
@@ -4088,16 +4020,6 @@
 			(type default)
 		)
 		(uuid "8af5a04d-8dee-4f9b-9f2e-09e330e83ca5")
-	)
-	(wire
-		(pts
-			(xy 129.54 107.95) (xy 129.54 120.65)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "8b6f894f-4047-4a1a-a0aa-ce2e205daa66")
 	)
 	(wire
 		(pts
@@ -4358,16 +4280,6 @@
 			(type default)
 		)
 		(uuid "c6c8774c-cc10-4489-8327-391b150aaf00")
-	)
-	(wire
-		(pts
-			(xy 190.5 78.74) (xy 190.5 81.28)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "c9785f32-55be-4b0c-a964-b83a409bcc8a")
 	)
 	(wire
 		(pts
@@ -7232,7 +7144,7 @@
 		)
 	)
 	(symbol
-		(lib_id "vector:Bus_M.2_Socket_M")
+		(lib_id "carrier-cm5-extra:Bus_M.2_Socket_M_2230_2242")
 		(at 101.6 76.2 0)
 		(unit 1)
 		(body_style 1)
@@ -7264,7 +7176,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "vector:M.2 M Key socket"
+		(property "Footprint" "carrier-cm5:M.2_M-Key_2230_2242"
 			(at 101.6 76.2 0)
 			(hide yes)
 			(show_name no)
@@ -7502,12 +7414,6 @@
 		)
 		(pin "M2"
 			(uuid "54f8da22-3b4a-49e9-b605-c478f5dfc086")
-		)
-		(pin "M3"
-			(uuid "cf1197d3-9e01-41c9-b172-e06d378630dd")
-		)
-		(pin "M4"
-			(uuid "3a15163a-3b78-4024-964b-9fabe5b76ce3")
 		)
 		(pin "S1"
 			(uuid "396c4ff7-e2e5-4184-a7a5-7da81c375552")
@@ -8784,80 +8690,6 @@
 		)
 	)
 	(symbol
-		(lib_id "power:GND")
-		(at 190.5 81.28 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "c20a09e8-6003-46df-9ca8-f3171c250ea4")
-		(property "Reference" "#PWR0416"
-			(at 190.5 87.63 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GND"
-			(at 190.5 85.09 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 190.5 81.28 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 190.5 81.28 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 190.5 81.28 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "e7f999ae-a9a2-4c0d-923d-c1f34ff8e502")
-		)
-		(instances
-			(project "carrier-cm5"
-				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55/00000000-0000-0000-0000-00005ed4bb5b"
-					(reference "#PWR0416")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
 		(lib_id "power:+5V")
 		(at 35.56 161.29 0)
 		(unit 1)
@@ -9791,81 +9623,14 @@
 			)
 		)
 	)
-	(symbol
-		(lib_id "Mechanical:MountingHole_Pad")
-		(at 190.5 76.2 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "f73fb8f6-76e5-484a-bb9e-360e0d83b9a7")
-		(property "Reference" "H401"
-			(at 193.04 74.93 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
+	(wire
+		(pts
+			(xy 129.54 113.03) (xy 129.54 120.65)
 		)
-		(property "Value" "M2 standoff 2242"
-			(at 193.04 77.47 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
+		(stroke
+			(width 0)
+			(type default)
 		)
-		(property "Footprint" "MountingHole:MountingHole_2.2mm_M2_Pad"
-			(at 190.5 76.2 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 190.5 76.2 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 190.5 76.2 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "d08c6394-0776-438e-ae53-aa0239b9f0c1")
-		)
-		(instances
-			(project "carrier-cm5"
-				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55/00000000-0000-0000-0000-00005ed4bb5b"
-					(reference "H401")
-					(unit 1)
-				)
-			)
-		)
+		(uuid "e3bc96d3-8945-4404-a4fd-222c163b3755")
 	)
 )
