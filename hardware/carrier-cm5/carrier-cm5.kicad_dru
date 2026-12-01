@@ -1,4 +1,4 @@
 (version 1)
-(rule "J204 pad field"
-	(condition "A.intersectsCourtyard('J204') || B.intersectsCourtyard('J204')")
+(rule "USB-C pad field"
+	(condition "A.intersectsCourtyard('J204') || B.intersectsCourtyard('J204') || A.intersectsCourtyard('J203') || B.intersectsCourtyard('J203')")
 	(constraint clearance (min 0.12mm)))
