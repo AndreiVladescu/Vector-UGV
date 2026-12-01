@@ -14,7 +14,7 @@ Both ends of a cable use the same footprint and pin order.
 | J-PWRBTN | Panel → Power board | JST-PH 2-pin | momentary power button |
 | J-LEGPWR-L / -R | Power board → Side board | XT30 (PCB: XT30PW-M) | VBAT (~13 A peak each) |
 | J-SYSPWR | Power board → Carrier | XT30 (PCB: XT30PW-M) | VBAT; the carrier makes 5 V itself |
-| J-USBDEV | Carrier → laptop | USB-C receptacle | CM5 USB 2.0 for rpiboot, data only |
+| J-USBDEV | Carrier ↔ laptop or Pi supply | USB-C receptacle | CM5 USB 2.0 for rpiboot; VBUS into +5 V through an ideal diode, so a Pi 27 W supply runs the carrier alone |
 | J-SYSCTL | Power board ↔ Carrier | JST-XH 6-pin | the power board's control lines to the carrier; see below |
 | J-CAN (×2) | Carrier ↔ side boards | JST-XH 4-pin | CANH, CANL, GND, ESTOP_N |
 | J-CAN (power) | Power board → CAN bus | JST-XH 4-pin, the J-CAN pinout (power board J101) | the power MCU on the bus, and ESTOP_N; where it plugs in is TBD, see below |
@@ -23,12 +23,12 @@ Both ends of a cable use the same footprint and pin order.
 | J-SWD (per MCU) | Debug | side board: 1 mm pads for PCBite probes (SWDIO, SWCLK, NRST) plus one shared 2.54 mm 1×02 (3V3, GND) per board; carrier and power board: TC2050 | SWDIO, SWCLK, NRST, 3V3, GND |
 | J-SWDREC | Carrier → any MCU | 1.27 mm 2×5 | CM5 GPIO SWD recovery |
 | J-ELRS | Carrier → receiver | JST-GH 4-pin | 5 V, GND, TX, RX |
-| J-LIDAR | Carrier (IO MCU) → LDS01RR lidar | JST-XH 4-pin | 1 TX (lidar → MCU, 3.3 V), 2 RX (not used), 3 GND, 4 5 V; the lidar end is JST-PH 2.0 |
-| J-LIDARMOT | Carrier → LDS01RR motor | JST-XH 2-pin | M+ (5 V), M− (low-side FET, PWM from the IO MCU) |
+| J-LIDAR | Carrier (IO MCU) → lidar | JST-XH 4-pin | 1 TX (lidar → MCU PA1 through 1k; the pin is 5 V tolerant), 2 PWM (a 3.3 V copy of the motor PWM from PB1 through 1k and JP606, bridged by default; cut JP606 to leave the pin open), 3 GND, 4 5 V. LD06/LD19-type lidars (TX, PWM, GND, 5 V) plug in 1:1; an LDS01RR/LDS02RR uses pins 1, 3, 4 here and J-LIDARMOT for its motor, its end being JST-PH 2.0 |
+| J-LIDARMOT | Carrier → LDS02RR motor | JST-XH 2-pin | M+ (5 V), M− (low-side FET, PWM from the IO MCU) |
 | J-LTE | Carrier → A7670E board | 1x07 2.54 mm | GND, RXD, TXD, PWRKEY, VCC, GND, SLEEP; VCC is +5 V through JP801. The board's only LTE for now (the soldered-down A7670E is excluded from the board) |
 | J-CONSOLE | Carrier → USB-UART | 1x03 2.54 mm | GND, TX, RX (CM5 UART0) |
 | J-NOSE | Carrier → nose board | JST-GH 8-pin | see below |
-| J-CAM0, J-CAM1 | Carrier → cameras | Pi camera FFC (22-pin on the carrier) | CSI; CAM0 is the camera screwed to the nose board, CAM1 is spare |
+| J-CAM0 | Carrier → camera | Pi camera FFC (22-pin on the carrier) | CSI to the camera screwed to the nose board |
 
 Board-to-board cables are JST-XH (2.5 mm, horizontal headers). JST-GH stays only where the other end dictates it (ELRS receiver) and on J-NOSE.
 
@@ -128,7 +128,7 @@ The power board is node 0x7, fixed in its firmware. Position 00 keeps a leg off 
 
 | GPIO | Use |
 |---|---|
-| 0, 1 | ID_SD, ID_SC: CAM1 I2C |
+| 0, 1 | ID_SD, ID_SC: spare (test pads) |
 | 2, 3 | I2C1 SDA, SCL: IMU, J-NOSE |
 | 4, 5 | UART2 TX, RX: IO MCU, 1 Mbaud (framing in `firmware/io-node/README.md`) |
 | 6 | IMU_INT |

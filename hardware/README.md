@@ -31,7 +31,7 @@ PACK 4S3P 18650 (12.0–16.8 V)
    │
    ├─ 5 V / 6 A buck ── 5V_SYS ──► CARRIER
    │                                  ├─ CM5 ── 3V3 / 1V8 (CM5's own outputs)
-   │                                  ├─ USB3 USB-A + USB3 USB-C (current-limit switches)
+   │                                  ├─ 2× USB3 USB-C (current-limit switches)
    │                                  ├─ SDR (AD9363), fan
    │                                  └─ 3V3_M2 ── Hailo M.2 (optional)
    │
