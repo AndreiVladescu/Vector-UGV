@@ -36,7 +36,7 @@ PACK 4S3P 18650 (12.0–16.8 V)
    │                                  └─ 3V3_M2 ── Hailo M.2 (optional)
    │
    ├─ VBAT_SYS ──► CARRIER
-   │                ├─ 3.8 V buck ── 3V8_LTE ── EC25-EUX
+   │                ├─ 5 V buck (TPS56A37) ── CM5, USB, plug-in A7670E board (J801)
    │                └─ small 5 V buck ── gimbal (2× SG90)
    │
    └─ 3V3_PWR (TBD) ── STM32C092 on the power board, BQ76952 comms

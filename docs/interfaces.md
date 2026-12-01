@@ -25,7 +25,7 @@ Both ends of a cable use the same footprint and pin order.
 | J-ELRS | Carrier → receiver | JST-GH 4-pin | 5 V, GND, TX, RX |
 | J-LIDAR | Carrier (IO MCU) → LDS01RR lidar | JST-XH 4-pin | 1 TX (lidar → MCU, 3.3 V), 2 RX (not used), 3 GND, 4 5 V; the lidar end is JST-PH 2.0 |
 | J-LIDARMOT | Carrier → LDS01RR motor | JST-XH 2-pin | M+ (5 V), M− (low-side FET, PWM from the IO MCU) |
-| J-LTE | Carrier → A7670E board | 1x07 2.54 mm | GND, RXD, TXD, PWRKEY, VCC, GND, SLEEP; the alternative to the soldered-down A7670E |
+| J-LTE | Carrier → A7670E board | 1x07 2.54 mm | GND, RXD, TXD, PWRKEY, VCC, GND, SLEEP; VCC is +5 V through JP801. The board's only LTE for now (the soldered-down A7670E is excluded from the board) |
 | J-CONSOLE | Carrier → USB-UART | 1x03 2.54 mm | GND, TX, RX (CM5 UART0) |
 | J-NOSE | Carrier → nose board | JST-GH 8-pin | see below |
 | J-CAM0, J-CAM1 | Carrier → cameras | Pi camera FFC (22-pin on the carrier) | CSI; CAM0 is the camera screwed to the nose board, CAM1 is spare |
