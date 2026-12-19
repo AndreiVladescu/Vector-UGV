@@ -13,6 +13,9 @@ Parts shared with the side boards (the NTC, BAT54J) use the same MPN. Passives h
 | 1 | Pre-discharge FET + resistor | per the EVM, ~100 Ω 2 W | SOT-23, 2512 | 0.50 | the only inrush limit for the side boards' input caps: size it for them |
 | 1 | Coulomb counter shunt | CSS2H-2512R-1L00F (Bourns, 1 mΩ 1 %) | 2512 | 0.50 | Kelvin to SRP/SRN through 100 Ω each, 100 nF across |
 | 5 | Cell tap filters | 20 Ω + 100 nF | 0603 | 0.10 | |
+| 1 | Pre-discharge gate-source | 1M, 0603WAF1004T5E | 0603 | 0.01 | R210; LCSC C22935 |
+| 1 | REGIN cap | 22 nF 50 V X7R, CL21B223KBANNNC | 0805 | 0.01 | C210; LCSC C1729 |
+| 1 | REG18 cap | 2.2 µF 25 V X7R, CL21B225KAFNNNE | 0805 | 0.02 | C212; LCSC C19110 |
 | 1 | REG0 pass transistor | BCP56-16 | SOT-223 | 0.20 | REG1 alone gives 45 mA, not enough for CAN |
 | 2 | NTC | NCP18XH103F03RB | 0603 / on cable | 0.20 | cell (J-NTC, on TS1) and FETs (TS3); never on TS2. Same part as the side boards |
 
@@ -44,11 +47,12 @@ Parts shared with the side boards (the NTC, BAT54J) use the same MPN. Passives h
 | Qty | Part | Value / MPN | Package | ~€ | Notes |
 |---|---|---|---|---|---|
 | 1 | 3.3 V buck | TPS62933DRLR + the side boards' inductor and caps | SOT-583 | 1.50 | EN from BMS REG1 |
+| 1 | REG1 pull-down | 100k, 0603WAF1003T5E | 0603 | 0.01 | R114, EN to GND: holds EN low against its internal pull-up current when REG1 is off in SHUTDOWN; LCSC C25803 |
 | 1 | MCU | STM32C092KCT6 | LQFP32 | 2.10 | node 7 |
 | 1 | Crystal + load caps | K2B400001210 (KYX, 40 MHz, CL 12 pF) + 2× 18 pF C0G | 2016 | 0.20 | FDCAN needs it; as the side boards |
 | 1 | CAN transceiver | TCAN332DR | SOIC-8 | 2.15 | stub off the bus, no termination |
 | 1 | CAN ESD | NUP2105LT1G | SOT-23 | 0.15 | |
-| 2 | I2C pull-ups | 2.2k | 0603 | 0.02 | BMS and charger share the bus |
+| 2 | I2C pull-ups | 2.2k, 0603WAF2201T5E | 0603 | 0.02 | R109, R110, fitted; BMS and charger share the bus; LCSC C4190 |
 | 1 | HALTED pull-down | 100k | 0603 | 0.01 | |
 | 1 | LED + resistor | as the side boards | 0805 / 0603 | 0.05 | |
 | – | SWD | TC2050 footprint | PCB | – | |
@@ -57,7 +61,7 @@ Parts shared with the side boards (the NTC, BAT54J) use the same MPN. Passives h
 
 | Qty | Part | Value / MPN | Package | ~€ | Notes |
 |---|---|---|---|---|---|
-| 1 | Pack TVS | SMBJ18A | SMB | 0.30 | after the pack FETs; same as the side boards (TPS56A37 is 32 V abs max) |
+| 1 | Pack TVS | SMBJ18A | SMB | 0.30 | D202, unidirectional, cathode on PACK+; after the pack FETs; same as the side boards (TPS56A37 is 32 V abs max); LCSC C10212 |
 | 1 | Main fuse | Littelfuse ATO 30 A + FHAC inline holder | cable | 3.00 | in the pack lead |
 | 1 | Bulk cap | 100 µF 35 V, the side boards' part | SMD | 0.60 | |
 | 1 | Pack | XT60PW-M (Amass) | TH | 0.70 | TME; the pack keeps the hooded half |
