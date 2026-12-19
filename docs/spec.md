@@ -82,7 +82,7 @@ Battery protection, USB-C charging and soft power, with a power MCU on CAN. BOM 
   - a fan header: 4-pin 2.54 mm footprint (5 V, PWM, GND, tach), not fitted until the fan is chosen
   - an RTC battery (CR1220)
 - **SWD recovery header:** on CM5 GPIOs.
-- **PCB:** about 85×60 mm (Pi size, layout being redone), 4 layers (signal / GND / GND with a +5 V island / signal), JLCPCB JLC04161H-3313 with impedance control: 0.0994 mm 3313 prepreg (εr 4.1) under each outer layer, 1.265 mm core, 1 oz outer and 0.5 oz inner copper, ENIG. That is close to the CM5 IO board's build (0.09 mm), so the pairs stay narrow at the DF40 pads. Pair geometry from a 2D field solve: 90 Ω 0.16 / 0.20 mm (USB, PCIe), 100 Ω 0.127 / 0.20 mm (CSI), 50 Ω single 0.17 mm. Vias 0.45 / 0.2 mm on the pairs and under the USB-C receptacle, 0.6 / 0.3 mm elsewhere.
+- **PCB:** 100×70 mm, 4 layers (signal / GND / GND with a +5 V island / signal), JLCPCB JLC04161H-3313 with impedance control: 0.0994 mm 3313 prepreg (εr 4.1) under each outer layer, 1.265 mm core, 1 oz outer and 0.5 oz inner copper, ENIG. That is close to the CM5 IO board's build (0.09 mm), so the pairs stay narrow at the DF40 pads. Pair geometry from a 2D field solve: 90 Ω 0.16 / 0.20 mm (USB, PCIe), 100 Ω 0.127 / 0.20 mm (CSI), 50 Ω single 0.17 mm. Vias 0.45 / 0.2 mm on the pairs and under the USB-C receptacle, 0.6 / 0.3 mm elsewhere.
 - **Antennas:** all go to a printed plate on top via U.FL pigtails, with GNSS as far from LTE as possible.
 
 CM5 UARTs: console, IO MCU, LTE; UART3 is spare. GPIO allocation in `docs/interfaces.md`.
