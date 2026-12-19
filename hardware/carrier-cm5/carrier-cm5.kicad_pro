@@ -782,6 +782,10 @@
       },
       {
         "netclass": "Power",
+        "pattern": "/CM5_HighSpeed/USB3C0_VBUS"
+      },
+      {
+        "netclass": "Power",
         "pattern": "/CM5_IO/SD_PWR"
       },
       {
