@@ -16,9 +16,9 @@ Both ends of a cable use the same footprint and pin order.
 | J-SYSPWR | Power board → Carrier | XT30 (PCB: XT30PW-M) | VBAT; the carrier makes 5 V itself |
 | J-USBDEV | Carrier ↔ laptop or Pi supply | USB-C receptacle | CM5 USB 2.0 for rpiboot; VBUS into +5 V through an ideal diode, so a Pi 27 W supply runs the carrier alone |
 | J-SYSCTL | Power board ↔ Carrier | JST-XH 6-pin | the power board's control lines to the carrier; see below |
-| J-CAN (×2) | Carrier ↔ side boards | JST-XH 4-pin | CANH, CANL, GND, ESTOP_N |
+| J-CAN (×2) | Carrier ↔ side boards | JST-XH 4-pin; on the side board only J102 (out) is XH, J101 (in) is a 2.54 mm 1×04 header, glued | CANH, CANL, GND, ESTOP_N |
 | J-CAN (power) | Power board → CAN bus | JST-XH 4-pin, the J-CAN pinout (power board J101) | the power MCU on the bus, and ESTOP_N; where it plugs in is TBD, see below |
-| J-SERVO (×9 per side) | Side board → servo | 2.54 mm header 1×04, three per leg as a 3×4 block | GND, V+ (6 V), PWM, POT |
+| J-SERVO (×9 per side) | Side board → servo | 2.54 mm header 1×04, three separate strips per leg 2.6 mm apart, glued | GND, V+ (6 V), PWM, POT |
 | J-TOF (×3 per side) | Side board → ToF | 2.54 mm header 1×04 | 3V3, GND, SDA, SCL |
 | J-SWD (per MCU) | Debug | side board: 1 mm pads for PCBite probes (SWDIO, SWCLK, NRST) plus one shared 2.54 mm 1×02 (3V3, GND) per board; carrier and power board: TC2050 | SWDIO, SWCLK, NRST, 3V3, GND |
 | J-SWDREC | Carrier → any MCU | 1.27 mm 2×5 | CM5 GPIO SWD recovery |

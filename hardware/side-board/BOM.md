@@ -30,7 +30,7 @@ Per board = 3 leg cells + shared parts. Small resistors and capacitors are 0402;
 | 3 | Pot RC | 0 Ω link, 100 nF at the ADC | 0402 | 0.02 | with the 10k series R: 160 Hz |
 | 3 | PWM series | 220 Ω | 0402 | 0.01 | |
 | 3 | PWM pull-down | 10k | 0402 | 0.01 | servo sees no pulses while the MCU boots |
-| 3 | Servo connector | 2.54 mm pin header 1×04 (or one 3×4 header per leg) | TH, vertical | 0.05 | ~3 A/pin; GND, V+, PWM, POT: the servo's own plug on pins 1–3, the pot wire on a 1-pin Dupont on pin 4; glued |
+| 3 | Servo connector | 2.54 mm pin header 1×04, separate strips 2.6 mm apart | TH, vertical | 0.05 | ~3 A/pin; GND, V+, PWM, POT: the servo's own plug on pins 1–3, the pot wire on a 1-pin Dupont on pin 4; glued |
 | 1 | NTC | NCP18XH103F03RB | 0603 | 0.10 | next to the inductor |
 | 1 | NTC pull-up | 10k 1 % | 0402 | 0.01 | |
 | 2 | VBAT divider | 100k / 15k 1 % + 100 nF | 0402 | 0.03 | PA5 |
@@ -55,7 +55,8 @@ About **€10 per leg cell**, ICs included.
 | 1 | 3.3 V inductor | SRP4020TA-4R7M (Bourns): 4.7 µH, Isat 3.5 A, 105 mΩ | 4.4×4.2 mm | 1.00 | ~0.3 A load; same part as the power board. LCSC equivalents for a tenth of the price in `hardware/BOM_LCSC.csv` |
 | 5 | 3.3 V caps | 10 µF 35 V + 100 nF in, 47 µF out, 100 nF boot, 33 nF SS | 0805/1206 | 0.30 | |
 | 2 | 3.3 V feedback | 30.9k / 10k 1 % | 0402 | 0.02 | |
-| 2 | CAN connectors | JST XH 4-pin S4B-XH-A-1 (in, out) | TH, horizontal | 0.40 | CANH, CANL, GND, ESTOP_N |
+| 1 | CAN in (J101) | 2.54 mm pin header 1×04 | TH, vertical | 0.05 | CANH, CANL, GND, ESTOP_N; no room for an XH between J102 and H101, glued |
+| 1 | CAN out (J102) | JST XH 4-pin B4B-XH-A | TH, vertical | 0.20 | same pinout |
 | 1 | CAN ESD | NUP2105LT1G | SOT-23 | 0.30 | both connectors are on the same bus |
 | 1 | CAN termination | 120 Ω + solder jumper | 0402 | 0.01 | close the jumper only at the outer end of the bus |
 | 1 | SWD power | 1×02 pin header, 2.54 mm (J104): 3V3, GND | TH | 0.05 | shared by the three cells, for jumper wires |
