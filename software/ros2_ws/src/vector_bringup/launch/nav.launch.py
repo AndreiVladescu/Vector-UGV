@@ -25,8 +25,9 @@ def generate_launch_description():
         DeclareLaunchArgument('use_sim_time', default_value='false'),
         DeclareLaunchArgument('cmd_topic', default_value='cmd_vel',
                               description='cmd_vel/nav when the link manager runs (links:=true)'),
-        DeclareLaunchArgument('declination', default_value='0.105',
-                              description='rad, east positive; 0 in Gazebo, whose IMU gives true heading'),
+        DeclareLaunchArgument('declination', default_value='0.0',
+                              description='rad, east positive; 0 because imu_node already turns its heading '
+                                          'to true north (declination_deg), as Gazebo\'s IMU gives it'),
 
         Node(package='robot_localization', executable='ekf_node', name='ekf_odom', parameters=params,
              remappings=[('odometry/filtered', 'odometry/local')]),

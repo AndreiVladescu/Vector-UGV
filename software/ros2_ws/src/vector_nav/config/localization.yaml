@@ -40,7 +40,7 @@ navsat_transform:
   ros__parameters:
     frequency: 10.0
     delay: 1.0
-    magnetic_declination_radians: 0.105  # about 6 deg east in Romania
+    magnetic_declination_radians: 0.0  # imu_node already gives true north (its declination_deg)
     yaw_offset: 0.0                      # the IMU reads 0 facing east
     zero_altitude: true
     broadcast_cartesian_transform: false
