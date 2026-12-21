@@ -568,7 +568,18 @@ addEventListener('keyup', e => {
   if (keys[k]) { delete keys[k]; if (!Object.keys(keys).length) post('cmd', {vx: 0, vy: 0, wz: 0}); }
 });
 
+// a hidden or unfocused page loses key-ups and pointer-ups: stop everything rather than drive blind
+function stopAll() {
+  const moving = held || cruise || Object.keys(keys).length;
+  keys = {};
+  if (held) release(); else if (moving) post('cmd', {vx: 0, vy: 0, wz: 0});
+  if (cruise) setCruise('stop');
+}
+addEventListener('blur', stopAll);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') stopAll(); });
+
 setInterval(() => {
+  if (document.visibilityState !== 'visible') return;
   const side = $('strafe').checked;
   let fwd = 0, turn = 0;
   if (held) { fwd = -sy; turn = -sx; }

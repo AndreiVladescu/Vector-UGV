@@ -69,6 +69,17 @@ IO_INT = ('sats', 'fix_quality', 'beacons')
 IO_BOOL = ('lte_en', 'lte_status', 'crsf', 'lidar', 'gnss', 'fix', 'lora', 'host')
 
 
+
+def finite(v):
+    """NaN and infinities -> None, all the way down: the browser's JSON.parse refuses them."""
+    if isinstance(v, float):
+        return v if math.isfinite(v) else None
+    if isinstance(v, dict):
+        return {k: finite(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [finite(x) for x in v]
+    return v
+
 class Operator(Node):
     def __init__(self):
         super().__init__('operator_page')
@@ -172,7 +183,10 @@ class Operator(Node):
 
     def on_fix(self, m):
         known = bool(m.position_covariance_type > 0 and m.position_covariance[0] >= 0)
-        self.put('fix', {'lat': m.latitude, 'lon': m.longitude, 'status': m.status.status, 't': time.time(),
+        # with no fix nmea_navsat_driver sends NaN, which the page's JSON.parse refuses
+        ok = math.isfinite(m.latitude) and math.isfinite(m.longitude)
+        self.put('fix', {'lat': m.latitude if ok else None, 'lon': m.longitude if ok else None,
+                         'status': m.status.status if ok else -1, 't': time.time(),
                          'alt': round(m.altitude, 1) if math.isfinite(m.altitude) else None,
                          'acc': round(math.sqrt(float(m.position_covariance[0])), 1) if known else None})
 
@@ -333,7 +347,12 @@ class Operator(Node):
         return s
 
     def drive(self, vx, vy, wz):
-        clamp = lambda v: max(-1.0, min(1.0, float(v)))  # noqa: E731
+        def clamp(v):
+            try:
+                v = float(v)
+            except (TypeError, ValueError):
+                return 0.0
+            return max(-1.0, min(1.0, v)) if math.isfinite(v) else 0.0
         t = Twist()
         t.linear.x, t.linear.y = clamp(vx) * self.max_v, clamp(vy) * self.max_v
         t.angular.z = clamp(wz) * self.max_w
@@ -450,7 +469,7 @@ def handler(node, page, icons):
             return not node.token or q.get('key', [''])[0] == node.token
 
         def reply(self, code, body, ctype='application/json', encoding=None, cache='no-store'):
-            data = body if isinstance(body, bytes) else json.dumps(body).encode()
+            data = body if isinstance(body, bytes) else json.dumps(finite(body)).encode()
             self.send_response(code)
             self.send_header('Content-Type', ctype)
             if encoding:
@@ -512,6 +531,8 @@ def handler(node, page, icons):
                 n = int(self.headers.get('Content-Length') or 0)
                 body = json.loads(self.rfile.read(n) or b'{}')
             except (ValueError, json.JSONDecodeError):
+                return self.reply(400, {'error': 'bad json'})
+            if not isinstance(body, dict):
                 return self.reply(400, {'error': 'bad json'})
             path = urlparse(self.path).path
             ok = True

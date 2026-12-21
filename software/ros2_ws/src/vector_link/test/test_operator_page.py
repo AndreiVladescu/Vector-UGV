@@ -18,7 +18,7 @@ from sensor_msgs.msg import BatteryState, CompressedImage, Imu, NavSatFix
 from std_msgs.msg import Empty, String, UInt8MultiArray
 from std_srvs.srv import SetBool, Trigger
 
-PORT = 18080
+PORT = 28431  # clear of the usual dev servers
 BASE = f'http://127.0.0.1:{PORT}'
 
 
