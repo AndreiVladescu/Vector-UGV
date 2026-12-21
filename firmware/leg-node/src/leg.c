@@ -108,11 +108,15 @@ static void read_inputs(struct leg *l)
     l->vbat_mv = (uint16_t)(sample(l, ADC_VBAT, 5) * VBAT_RATIO * l->cfg.vbat_gain);
     l->rail_mv = (uint16_t)(sample(l, ADC_6V0, 5) * V6_RATIO * l->cfg.rail_gain);
 
+    /* shorted (under 5 mV, above 200 C) or open (over 3290 mV, below -80 C): no reading, so it
+       counts as hot and the leg stays off until the NTC is back */
     float v = sample(l, ADC_NTC, 5);
-    if (v > 1.0f && v < VDDA_MV - 1.0f) {
+    if (v < 5.0f || v > VDDA_MV - 10.0f) {
+        l->temp_c = 125;
+    } else {
         float r = NTC_PULLUP * v / (VDDA_MV - v);
         float c = 1.0f / (1.0f / 298.15f + logf(r / NTC_R25) / NTC_BETA) - 273.15f;
-        l->temp_c = (int8_t)lroundf(fmaxf(-40.0f, fminf(125.0f, c))); /* a shorted NTC reads hot */
+        l->temp_c = (int8_t)lroundf(fmaxf(-40.0f, fminf(125.0f, c)));
     }
 }
 
@@ -152,6 +156,18 @@ void leg_init(struct leg *l, const struct leg_hal *hal, const struct leg_config 
 
 /* ---- wake: start each joint where it is, then prove it follows ---- */
 
+/* pulses during wake stay within the joint's range plus this, so a wrong reading can't send
+   the servo into the frame */
+#define WAKE_SLACK_DEG 10.0f
+
+static float wake_clamp(const struct joint_cfg *c, float us)
+{
+    float lo, hi;
+    joint_us_range(c, &lo, &hi);
+    const float m = WAKE_SLACK_DEG * fabsf(c->us_per_deg);
+    return fminf(fmaxf(us, fmaxf(lo - m, 500.0f)), fminf(hi + m, 2500.0f));
+}
+
 static void wake_tick(struct leg *l)
 {
     struct wake *w = &l->wake;
@@ -175,7 +191,13 @@ static void wake_tick(struct leg *l)
 
     switch (w->phase) {
     case 0:
-        w->start_us = fminf(meas_us + RESUME_MARGIN_US, 2500.0f);
+        /* a wiper at a rail (broken or unplugged feedback) or far outside the range: don't pulse */
+        if (l->mv[j] < 100.0f || l->mv[j] > 3200.0f || wake_clamp(c, meas_us) != meas_us) {
+            l->faults |= FAULT_WAKE;
+            enter(l, LEG_FAULT);
+            break;
+        }
+        w->start_us = wake_clamp(c, meas_us + RESUME_MARGIN_US);
         pwm(l, j, w->start_us);
         w->t = t;
         w->phase = 1;
@@ -211,7 +233,7 @@ static void wake_tick(struct leg *l)
                 break;
             }
             /* a servo that ignores its first pulse wakes up when sent past where it sits */
-            w->start_us = fminf(fmaxf(meas_us, w->start_us) + 60.0f * w->tries, 2500.0f);
+            w->start_us = wake_clamp(c, fmaxf(meas_us, w->start_us) + 60.0f * w->tries);
             pwm(l, j, w->start_us);
             w->t = t;
             w->phase = 1;
@@ -232,7 +254,7 @@ static bool cal_next_joint(struct leg *l)
 
 static void cal_start(struct leg *l, uint8_t joint, enum cal_mode mode, uint8_t seq)
 {
-    if (l->state != LEG_OFF && l->state != LEG_FAULT) {
+    if ((l->state != LEG_OFF && l->state != LEG_FAULT) || l->sync_estop) {
         reply(l, joint, 0, 0, seq, ST_BUSY);
         return;
     }
@@ -349,7 +371,7 @@ static void test_item(struct leg *l, uint8_t item, int32_t v, bool ok)
 
 static void test_start(struct leg *l, uint8_t seq)
 {
-    if (l->state != LEG_OFF && l->state != LEG_FAULT) {
+    if ((l->state != LEG_OFF && l->state != LEG_FAULT) || l->sync_estop) {
         reply(l, 0xff, 0, 0, seq, ST_BUSY);
         return;
     }
@@ -581,6 +603,7 @@ void leg_frame(struct leg *l, const struct can_frame_t *f)
     if (can_unpack_sync(f, &s)) {
         l->last_sync = now(l);
         l->synced = true;
+        l->sync_estop = s.estop;
         if (s.estop && l->state != LEG_OFF)
             estop_now(l);
         send_state(l, (l->sync_count++ & 3) == (l->node & 3));
@@ -653,7 +676,7 @@ void leg_tick(struct leg *l)
     if (estop)
         l->faults |= FAULT_ESTOP;
     bool sync_lost = !l->synced || t - l->last_sync > SYNC_TIMEOUT_MS;
-    bool blocked = estop || (l->faults & (FAULT_CONFIG | FAULT_UNCALIBRATED));
+    bool blocked = estop || l->sync_estop || (l->faults & (FAULT_CONFIG | FAULT_UNCALIBRATED));
     protect(l);
 
     switch (l->state) {

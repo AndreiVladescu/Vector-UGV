@@ -630,6 +630,82 @@ static void test_ntc_shorted(void)
     s.ntc_mv = 2; /* a few ohms: shorted, not 590 C wrapping around to something harmless */
     run(&s, &h, 5);
     CHECK(s.leg.temp_c == 125 && s.leg.state == LEG_FAULT && (s.leg.faults & FAULT_OVERLOAD));
+
+    /* a hard short reads 0 and an open NTC the full 3.3 V: no reading counts as hot too */
+    const uint16_t bad[] = {0, 1, 3299, 3300};
+    for (int i = 0; i < 4; i++) {
+        active_leg(&s, &h);
+        s.ntc_mv = bad[i];
+        run(&s, &h, 5);
+        CHECK(s.leg.temp_c == 125 && s.leg.state == LEG_FAULT && (s.leg.faults & FAULT_OVERLOAD));
+        h.enable = false;
+        run(&s, &h, 20);
+        h.enable = true;
+        run(&s, &h, 500);
+        CHECK(s.leg.state != LEG_WAKE && s.leg.state != LEG_ACTIVE && !s.buck);
+    }
+}
+
+/* a wiper at a rail (feedback wire broken or unplugged) mustn't be taken as a position to start
+   the pulses from: 0 V would mean 500 us, past the femur's range */
+static void test_wake_dead_wiper(void)
+{
+    struct leg_config c;
+    struct servo_sim ref[JOINTS];
+    for (int j = 0; j < JOINTS; j++)
+        servo_sim_init(&ref[j], 1560, 1.433f, 1500);
+    calibrated_config(&c, ref);
+    const float rail[] = {0, 3300};
+    for (int i = 0; i < 2; i++) {
+        struct leg_sim s;
+        setup(&s, &c);
+        s.servo[1].mid_mv = rail[i];
+        s.servo[1].slope = 0;
+        struct host h = {.sync = true, .enable = true};
+        run(&s, &h, 2000);
+        CHECK(s.leg.state == LEG_FAULT && (s.leg.faults & FAULT_WAKE));
+        CHECK(s.servo[1].last_us == 0);
+    }
+
+    /* far outside the range, a servo pushed round by hand while off: no pulses either */
+    struct leg_sim s;
+    setup(&s, &c);
+    float lo, hi;
+    joint_us_range(&c.joint[2], &lo, &hi);
+    s.servo[2].pos_us = hi + 25 * fabsf(c.joint[2].us_per_deg);
+    struct host h = {.sync = true, .enable = true};
+    run(&s, &h, 2000);
+    CHECK(s.leg.state == LEG_FAULT && (s.leg.faults & FAULT_WAKE));
+    CHECK(s.servo[2].last_us == 0);
+}
+
+/* the SYNC e-stop also holds a leg that is off: no wake, calibration or self-test under it */
+static void test_sync_estop_while_off(void)
+{
+    struct leg_sim s;
+    struct leg_config c;
+    struct servo_sim ref[JOINTS];
+    for (int j = 0; j < JOINTS; j++)
+        servo_sim_init(&ref[j], 1560, 1.433f, 1500);
+    calibrated_config(&c, ref);
+    setup(&s, &c);
+    bool buck = false;
+    for (int t = 0; t < 300; t++) {
+        if (t % 5 == 0) {
+            struct can_frame_t f = sync_frame(true);
+            leg_frame(&s.leg, &f);
+            struct leg_cmd_msg cm = {{0, 0, 0}, true, 0};
+            can_pack_leg_cmd(&f, s.id, &cm);
+            leg_frame(&s.leg, &f);
+        }
+        leg_sim_tick(&s);
+        buck |= s.buck;
+    }
+    CHECK(s.leg.state == LEG_OFF && !buck);
+    config(&s, OP_CALIBRATE, 0, 0, CAL_FULL);
+    config(&s, OP_SELFTEST, 0xff, 0, 0);
+    run(&s, NULL, 5);
+    CHECK(s.leg.state == LEG_OFF && !s.buck && replies(ST_BUSY, NULL) == 2);
 }
 
 /* ---- VL53L1X, against the registers the SparkFun/ST driver writes ---- */
@@ -767,6 +843,8 @@ int main(void)
         {"leg_keys", test_leg_keys},
         {"estop_ends_runs", test_estop_ends_runs},
         {"ntc_shorted", test_ntc_shorted},
+        {"wake_dead_wiper", test_wake_dead_wiper},
+        {"sync_estop_while_off", test_sync_estop_while_off},
         {"tof", test_tof},
     };
     for (unsigned i = 0; i < sizeof(tests) / sizeof(tests[0]); i++) {

@@ -37,6 +37,7 @@ struct leg {
     uint32_t entered, last_sync, last_idle_tx;
     uint8_t sync_count;
     bool synced;
+    bool sync_estop; /* the last SYNC's e-stop: also keeps an off leg from waking or calibrating */
     bool powered;
     uint32_t power_t;
 

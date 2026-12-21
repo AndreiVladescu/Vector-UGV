@@ -47,14 +47,14 @@ The schematic still needs the ADC_VBAT and ADC_6V0 dividers, and the pot inputs 
 ## What the leg does
 
 - **Off** until the CM5 sends `LEG_CMD` with enable and SYNC is running, and every joint is calibrated.
-- **Wake**: buck on, then per joint: start the pulses at the measured position + 30 µs, make a 5° test move (away from whichever end of the range is near) and check the wiper moved by that much. A servo that ignores its first pulse gets sent past its position and tried again, three times, then the leg faults.
+- **Wake**: buck on, then per joint: start the pulses at the measured position + 30 µs, make a 5° test move (away from whichever end of the range is near) and check the wiper moved by that much. A servo that ignores its first pulse gets sent past its position and tried again, three times, then the leg faults. Wake pulses stay within the joint's range ± 10°; a wiper below 100 mV or above 3200 mV (feedback wire broken) or further out than that faults the leg before any pulse.
 - **Active**: follows the commanded angles, slew-limited to 400°/s, clamped to the joint limits.
 - **Crouch**: SYNC lost for 100 ms: moves slowly to a crouch, then off after 2 s. SYNC back during the crouch returns to active.
-- **E-stop** (pin or SYNC flag): off at once, calibration and self-test included (they reply done, as failed).
+- **E-stop** (pin or SYNC flag): off at once, calibration and self-test included (they reply done, as failed). While the last SYNC carries the flag an off leg doesn't wake, and calibration and self-test answer busy.
 - Joint settings, defaults and saving only while the servos are off: a flash erase stalls the CPU for ~30 ms.
 - **Protection**, in any powered state, goes to fault with the buck off:
   - leg current above 5 A for about 500 ms (a leaky count, so short peaks and brief dips don't matter); three stalled MG996Rs draw ~7.5 A,
-  - NTC at 85 °C; the leg can't wake again until it's below 70 °C,
+  - NTC at 85 °C; the leg can't wake again until it's below 70 °C. An NTC reading under 5 mV or over 3290 mV (shorted or open) counts as 125 °C,
   - buck power-good low for 20 ms.
 
   Overload and buck faults clear on the next enable. During calibration the sweep stops and reports failed.
