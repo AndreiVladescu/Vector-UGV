@@ -60,7 +60,7 @@
     <origin xyz="0.12 0 0.02"/>
   </joint>
 
-  <!-- LDS01RR lidar on the top plate, its 0 deg forward once lidar_yaw is set in io_bridge
+  <!-- LDS02RR lidar on the top plate, its 0 deg forward once lidar_yaw is set in io_bridge
        (placeholder height: the top plate plus the beam's ~40 mm) -->
   <link name="lidar"/>
   <joint name="lidar_joint" type="fixed">
@@ -237,7 +237,7 @@
         <imu><orientation_reference_frame><localization>ENU</localization></orientation_reference_frame></imu>
       </sensor>
     </gazebo>
-    <!-- the LDS01RR: 360 points a turn at 5 turns a second, 0.15-6 m -->
+    <!-- the LDS02RR: 360 points a turn at 5 turns a second, 0.15-6 m -->
     <gazebo reference="lidar">
       <sensor name="lidar" type="gpu_lidar">
         <always_on>true</always_on>
