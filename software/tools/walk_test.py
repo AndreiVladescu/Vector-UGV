@@ -32,7 +32,7 @@ ROUTINE = [  # (name, vx, vy, wz, seconds)
 class WalkTest(Node):
     def __init__(self):
         super().__init__('walk_test')
-        self.cmd = self.create_publisher(Twist, 'cmd_vel', 10)
+        self.cmd = self.create_publisher(Twist, 'cmd_vel/teleop', 10)
         self.sentinel = self.create_client(Trigger, 'gait_node/sentinel')
         self.wake = self.create_client(Trigger, 'gait_node/wake')
         self.mode = None
