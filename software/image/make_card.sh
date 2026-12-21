@@ -77,11 +77,13 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 esc() { printf '%s' "$1" | sed 's/[\\&|]/\\&/g'; }
+# for a double-quoted YAML string: backslash and quote escaped first (then esc for sed)
+yq() { local s=${1//\\/\\\\}; printf '%s' "${s//\"/\\\"}"; }
 sed -e "s|@HOSTNAME@|$(esc "$host")|" -e "s|@SSH_KEY@|$(esc "$(cat "$key")")|" \
     -e "s|@CAN@|$(esc "$can")|" -e "s|@PROFILES@|$(esc "$profiles")|" "$HERE/user-data.in" > "$work/user-data"
 echo "instance-id: vector-$(date +%Y%m%d%H%M%S)" > "$work/meta-data"
 if [[ -n $ssid ]]; then
-    sed -e "s|@SSID@|$(esc "$ssid")|" -e "s|@PSK@|$(esc "$psk")|" "$HERE/network-config.in" > "$work/network-config"
+    sed -e "s|@SSID@|$(esc "$(yq "$ssid")")|" -e "s|@PSK@|$(esc "$(yq "$psk")")|" "$HERE/network-config.in" > "$work/network-config"
 else
     printf 'network:\n  version: 2\n  ethernets:\n    eth0:\n      dhcp4: true\n' > "$work/network-config"
 fi
