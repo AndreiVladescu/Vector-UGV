@@ -20,15 +20,15 @@ static const struct setting {
     {0x9308, U1, 0x3D},   /* FET Options: series FETs, host control, predischarge, FETs wait for us */
     {0x930E, U1, 20},     /* Predischarge Timeout, 10 ms: 200 ms */
     {0x9343, U2, 0x0010}, /* Mfg Status Init: FET_EN (normal FET control), permanent fail off */
-    {0x9261, U1, 0xBC},   /* Enabled Protections A: SCD OCD1 OCC COV CUV */
+    {0x9261, U1, 0xFC},   /* Enabled Protections A: SCD OCD2 OCD1 OCC COV CUV */
     {0x9262, U1, 0xF3},   /* Enabled Protections B: OTF OTINT OTD OTC UTD UTC */
     {0x9275, U1, 55},     /* CUV 2.78 V (50.6 mV steps) */
     {0x9278, U1, 84},     /* COV 4.25 V */
     {0x9280, U1, 4},      /* OCC 8 mV: 8 A charge */
     {0x9282, U1, 15},     /* OCD1 30 mV: 30 A */
-    {0x9283, U1, 30},     /* OCD1 delay 3.3 ms steps: 100 ms */
+    {0x9283, U1, 28},     /* OCD1 delay, 3.3 ms x (2 + n): 99 ms */
     {0x9284, U1, 20},     /* OCD2 40 mV: 40 A */
-    {0x9285, U1, 3},      /* OCD2 delay 10 ms */
+    {0x9285, U1, 1},      /* OCD2 delay: 9.9 ms */
     {0x9286, U1, 4},      /* SCD 80 mV: 80 A */
     {0x929A, U1, 45},     /* OTC 45 °C */
     {0x929C, U1, 40},     /* OTC recovery */
@@ -168,11 +168,15 @@ static void encode(const struct setting *s, uint8_t *d)
     d[1] = (uint16_t)s->value >> 8;
 }
 
-static bool matches(struct bq76942 *b, const struct setting *s)
+/* 1 the same, 0 different, -1 couldn't read: a failed read mustn't look like a change,
+   CONFIG_UPDATE opens the FETs under a running robot */
+static int matches(struct bq76942 *b, const struct setting *s)
 {
     uint8_t want[2], got[2];
     encode(s, want);
-    return bq_mem_read(b, s->addr, got, s->size) && memcmp(want, got, s->size) == 0;
+    if (!bq_mem_read(b, s->addr, got, s->size))
+        return -1;
+    return memcmp(want, got, s->size) == 0;
 }
 
 static bool status_bit(struct bq76942 *b, uint16_t bit, bool want)
@@ -205,9 +209,17 @@ bool bq_configure(struct bq76942 *b, bool *changed)
     all[SETTINGS + 1] = (struct setting){TS1_CONFIG, U1, b->cell_ntc ? 0x07 : 0x00};
     all[SETTINGS + 2] = (struct setting){DA_CONFIG, U1, b->cell_ntc ? 0x01 : 0x09};
 
-    bool diff[N], any = false;
+    /* POR: the BMS has reset and is on its defaults; only leaving CONFIG_UPDATE clears it */
+    int16_t st;
+    *changed = false;
+    if (!read16(b, BQ_BATTERY_STATUS, &st))
+        return false;
+    bool diff[N], any = st & BQ_ST_POR;
     for (unsigned i = 0; i < N; i++) {
-        diff[i] = !matches(b, &all[i]);
+        int m = matches(b, &all[i]);
+        if (m < 0)
+            return false;
+        diff[i] = !m;
         any |= diff[i];
     }
     *changed = any;
@@ -223,7 +235,7 @@ bool bq_configure(struct bq76942 *b, bool *changed)
         if (!bq_command(b, BQ_EXIT_CFGUPDATE) || !status_bit(b, BQ_ST_CFGUPDATE, false))
             return false;
         for (unsigned i = 0; i < N; i++)
-            if (!matches(b, &all[i]))
+            if (matches(b, &all[i]) != 1)
                 return fail(b);
         bq_command(b, BQ_RESET_PASSQ);
     }

@@ -28,7 +28,7 @@ enum {
 };
 
 /* Battery Status bits */
-enum { BQ_ST_CFGUPDATE = 1 << 0, BQ_ST_SS = 1 << 11, BQ_ST_SD_CMD = 1 << 13 };
+enum { BQ_ST_CFGUPDATE = 1 << 0, BQ_ST_POR = 1 << 3, BQ_ST_SS = 1 << 11, BQ_ST_SD_CMD = 1 << 13 };
 /* FET Status bits */
 enum { BQ_FET_CHG = 1 << 0, BQ_FET_PCHG = 1 << 1, BQ_FET_DSG = 1 << 2, BQ_FET_PDSG = 1 << 3 };
 
