@@ -36,6 +36,12 @@ static int resync(uint8_t *buf, int n, uint8_t start)
 
 bool crsf_feed(struct crsf *c, uint8_t b)
 {
+    if (c->keep) {
+        const int len = c->n;
+        memmove(c->buf, c->buf + len, c->keep);
+        c->n = c->keep;
+        c->keep = 0;
+    }
     if (c->n == 0 && b != CRSF_SYNC)
         return false;
     c->buf[c->n++] = b;
@@ -50,7 +56,8 @@ bool crsf_feed(struct crsf *c, uint8_t b)
         if (c->n < len + 2)
             return false;
         if (crsf_crc8(c->buf + 2, len - 1) == c->buf[len + 1]) {
-            c->n = 0;
+            c->keep = c->n - (len + 2);
+            c->n = c->keep ? len + 2 : 0;
             return true;
         }
         c->bad++;

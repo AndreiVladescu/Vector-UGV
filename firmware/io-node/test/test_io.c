@@ -242,6 +242,22 @@ static void test_crsf(void)
     run(600);
     CHECK(!(status().flags & ST_CRSF));
 
+    /* a frame cut short that claims a longer length, then three good ones: the resync finds the
+       first inside the broken one's length, and the bytes after it still make the second */
+    start(true);
+    uint8_t s2[4 * 64];
+    k = 0;
+    s2[k++] = CRSF_SYNC;
+    s2[k++] = 60;
+    for (int i = 0; i < 8; i++)
+        s2[k++] = 0x11;
+    for (int i = 0; i < 3; i++) {
+        memcpy(s2 + k, f, n);
+        k += n;
+    }
+    io_rx(&io, PORT_ELRS, s2, k);
+    CHECK_EQ(count(MSG_CRSF), 3);
+
     /* link statistics pass through but don't count as a link */
     start(true);
     uint8_t ls[10] = {50, 60, 100, 8, 0, 4, 2, 70, 100, 6};

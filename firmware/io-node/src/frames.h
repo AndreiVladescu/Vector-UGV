@@ -16,6 +16,7 @@
 struct crsf {
     uint8_t buf[CRSF_MAX];
     int n;
+    int keep; /* bytes after the frame just returned (found after a resync), kept for the next one */
     uint32_t bad;
 };
 

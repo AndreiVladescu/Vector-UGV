@@ -320,6 +320,10 @@ int main(void)
 {
     if (BOOT_FLAG == BOOT_FLAG_ROM)
         rom_bootloader();
+    /* "flash empty" is latched at power-up: after an update cut short and finished from the ROM
+       bootloader (block 0 written last), the next watchdog or pin reset would land there again */
+    if (*(volatile const uint32_t *)FLASH_BASE != 0xFFFFFFFFu)
+        FLASH->ACR &= ~FLASH_ACR_PROGEMPTY;
     const uint32_t reset_cause = mcu_reset_cause();
     HAL_Init();
     mcu_clocks();

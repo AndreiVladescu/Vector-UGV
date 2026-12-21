@@ -284,7 +284,9 @@ void io_poll(struct io *io)
         break;
     }
 
-    if (io->beacon_s && t - io->t_beacon >= io->beacon_s * 1000u) {
+    /* (radio and duty cycle checked first: building the beacon reads the ADC) */
+    if (io->beacon_s && t - io->t_beacon >= io->beacon_s * 1000u && io->radio.ok &&
+        (int32_t)(t - io->lora_free_at) >= 0) {
         uint8_t b[BEACON_LEN];
         io_beacon(io, b);
         if (lora_send(io, b, BEACON_LEN) == LORA_SENT) {
