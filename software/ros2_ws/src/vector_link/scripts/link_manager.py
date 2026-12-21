@@ -12,7 +12,7 @@ GNSS fix it first sends a mission to the home point and sits down when the robot
 (or can't); a link coming back cancels that mission. Home: geographic_msgs/GeoPoint on
 home/set (the operator page's Set home), else the first fix after start; published latched
 on `home`. A GPS mission only moves while a link is up, unless missions_alone is set. Status: links/active (latched String: elrs, teleop, nav or
-idle) and /diagnostics (control, Wi-Fi signal, LTE signal from the modem's AT port).
+idle) and /diagnostics (control, Wi-Fi signal, LTE signal from the USB modem's AT port or lte_modem.py's last reading).
 """
 import threading
 import time
@@ -48,8 +48,9 @@ class LinkNode(Node):
         self.create_subscription(String, 'mission/status', lambda msg: self.m.on_mission_status(msg.data, time.monotonic()),
                                  latched)
         self.wifi_if = p('wifi_iface', 'wlan0')
-        self.lte_if = p('lte_iface', 'auto')      # the A7670E in RNDIS / ECM mode; auto: by driver
-        self.at_port = p('lte_at_port', '')       # e.g. /dev/ttyUSB2; '' = don't ask the modem
+        self.lte_if = p('lte_iface', 'auto')      # auto: ppp0 (UART board), or the USB modem by driver
+        self.at_port = p('lte_at_port', '')       # USB modem: e.g. /dev/ttyUSB2; '' = don't ask the modem
+        self.lte_file = p('lte_status', '/run/vector/lte.json')  # UART board: lte_modem.py's last reading
         self.lte_dbm = None
         self.cmd_pub = self.create_publisher(Twist, 'cmd_vel', 10)
         self.active_pub = self.create_publisher(String, 'links/active',
@@ -145,6 +146,15 @@ class LinkNode(Node):
         state = net.operstate(iface) if iface else 'absent'
         lte.level = DiagnosticStatus.OK if state == 'up' or state == 'unknown' else DiagnosticStatus.WARN
         lte.message = state + (f', {self.lte_dbm} dBm' if self.lte_dbm is not None else '')
+        st = None if self.at_port else net.lte_status(self.lte_file)
+        if st:
+            if st.get('dbm') is not None:
+                lte.message += f", {st['dbm']} dBm at dial"
+            if st.get('operator'):
+                lte.message += f", {st['operator']}"
+            if state == 'absent' and st.get('state') != 'registered':
+                lte.message += f", modem: {st.get('error') or st.get('state')}"
+            lte.values = [KeyValue(key=k, value=str(v)) for k, v in st.items() if k != 't']
         arr = DiagnosticArray(status=[control, wifi, lte])
         arr.header.stamp = self.get_clock().now().to_msg()
         self.diag_pub.publish(arr)

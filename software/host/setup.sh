@@ -4,7 +4,9 @@
 #   sudo CAN=vcan0 PROFILES=sim,vision software/host/setup.sh   # test box: simulated legs
 #   GNSS=/dev/ttyAMA0 (default; "" = none), NAV=true for the EKFs and the waypoint follower
 #   LINKS=true (default with can0) for the link manager; ELRS=/dev/ttyAMA2 (UART2, default;
-#   "" = none); LTE_AT=/dev/ttyUSB2 for the modem's signal ("" = default, don't ask it)
+#   "" = none); LTE_AT=/dev/ttyUSB2 for a USB modem's signal ("" = default, don't ask it)
+#   LTE=/dev/ttyAMA4: the A7670E plug-in board over PPP (on the carrier), with LTE_APN=<apn>
+#   ("" = what the modem has), LTE_BAUD=921600, LTE_PWRKEY=low|high|none (how GPIO17 starts it)
 #   On the carrier: IO=/dev/ttyAMA2 (the IO MCU on UART2) with ELRS=io and GNSS="", IMU=true
 #   DEMO=true: the operator page demo instead of the robot (no hardware needed)
 #   CAMERA_NETS=boxes=a.rpk,masks=b.rpk: the networks the operator page switches between (and off);
@@ -30,6 +32,10 @@ NAV=${NAV:-false}
 LINKS=${LINKS:-$([[ $CAN == can0 ]] && echo true || echo false)}
 ELRS=${ELRS-/dev/ttyAMA2}
 LTE_AT=${LTE_AT:-}
+LTE=${LTE:-}
+LTE_APN=${LTE_APN:-}
+LTE_BAUD=${LTE_BAUD:-921600}
+LTE_PWRKEY=${LTE_PWRKEY:-low}
 IO=${IO:-}
 IMU=${IMU:-false}
 DEMO=${DEMO:-false}
@@ -89,7 +95,7 @@ if [[ ( -n $IO || ( -n $ELRS && $ELRS != io ) ) && -f $BOOT_CFG ]] && ! grep -q 
     echo "UART2 enabled in $BOOT_CFG: reboot for /dev/ttyAMA2"
 fi
 
-# The A7670E (RNDIS / ECM) shows up as a wired interface, which NetworkManager would put
+# A USB A7670E (RNDIS / ECM) shows up as a wired interface, which NetworkManager would put
 # ahead of Wi-Fi. Match it by driver and give it a higher route metric: Wi-Fi first, LTE
 # when there's no Wi-Fi.
 if [[ -d /etc/NetworkManager/system-connections ]]; then
@@ -112,6 +118,106 @@ route-metric=700
 N
     chmod 600 /etc/NetworkManager/system-connections/vector-lte.nmconnection
     nmcli connection reload 2>/dev/null || true
+fi
+
+# LTE over PPP on the A7670E plug-in board (J801: UART4 on GPIO12 TX / 13 RX, PWRKEY GPIO17,
+# SLEEP GPIO27). lte_modem.py powers it, sets the UART and the APN and waits for the network
+# before every dial; pppd holds the UART while the link is up and systemd redials when it drops.
+# Wi-Fi stays first (LTE's default route has metric 700); DNS over LTE only when nothing else
+# gives any. /run/vector/lte.json has the last signal reading for link_manager.
+if [[ -n $LTE ]]; then
+    command -v pppd >/dev/null || apt-get install -y ppp
+    if [[ $LTE == /dev/ttyAMA4 && -f $BOOT_CFG ]] && ! grep -q '^dtoverlay=uart4-pi5' "$BOOT_CFG"; then
+        echo 'dtoverlay=uart4-pi5' >> "$BOOT_CFG"
+        echo "UART4 enabled in $BOOT_CFG: reboot for /dev/ttyAMA4"
+    fi
+    echo 'd /run/vector 0755 root root -' > /etc/tmpfiles.d/vector.conf
+    systemd-tmpfiles --create /etc/tmpfiles.d/vector.conf
+    mkdir -p /etc/chatscripts /etc/ppp/peers /etc/ppp/ip-up.d /etc/ppp/ip-down.d
+    cat > /etc/chatscripts/vector-lte <<'C'
+ABORT "NO CARRIER"
+ABORT "ERROR"
+ABORT "BUSY"
+ABORT "NO DIALTONE"
+TIMEOUT 30
+"" AT
+OK ATD*99***1#
+CONNECT ""
+C
+    cat > /etc/ppp/peers/vector-lte <<P
+$LTE
+$LTE_BAUD
+connect "/usr/sbin/chat -v -f /etc/chatscripts/vector-lte"
+ipparam vector-lte
+local
+nocrtscts
+lock
+noauth
+noipdefault
+usepeerdns
+noipv6
+maxfail 1
+lcp-echo-interval 10
+lcp-echo-failure 4
+P
+    cat > /usr/local/bin/vector-lte-dns <<'D'
+#!/bin/sh
+# DNS over LTE only while nothing else gives any: NetworkManager rewrites resolv.conf without
+# nameservers when Wi-Fi goes; pppd keeps the peer's in /etc/ppp/resolv.conf
+ls -d /sys/class/net/ppp* >/dev/null 2>&1 || exit 0
+grep -q '^nameserver' /etc/resolv.conf 2>/dev/null && exit 0
+grep '^nameserver' /etc/ppp/resolv.conf >> /etc/resolv.conf 2>/dev/null || true
+D
+    cat > /usr/local/bin/vector-lte-state <<'S'
+#!/usr/bin/python3
+# vector-lte-state STATE [IFACE]: the link state into /run/vector/lte.json, the reading kept
+import json, os, sys, time
+path = '/run/vector/lte.json'
+try:
+    st = json.load(open(path))
+except (OSError, ValueError):
+    st = {}
+st.update(state=sys.argv[1], iface=sys.argv[2] if len(sys.argv) > 2 else None, t=time.time())
+json.dump(st, open(path + '.tmp', 'w'))
+os.replace(path + '.tmp', path)
+S
+    cat > /etc/ppp/ip-up.d/vector-lte <<'U'
+#!/bin/sh
+# $1 interface, $6 ipparam
+[ "$6" = vector-lte ] || exit 0
+ip route replace default dev "$1" metric 700
+/usr/local/bin/vector-lte-dns
+/usr/local/bin/vector-lte-state up "$1"
+U
+    cat > /etc/ppp/ip-down.d/vector-lte <<'U'
+#!/bin/sh
+[ "$6" = vector-lte ] || exit 0
+/usr/local/bin/vector-lte-state down
+U
+    chmod +x /usr/local/bin/vector-lte-dns /usr/local/bin/vector-lte-state /etc/ppp/ip-up.d/vector-lte /etc/ppp/ip-down.d/vector-lte
+    if [[ -d /etc/NetworkManager/dispatcher.d ]]; then
+        printf '#!/bin/sh\nexec /usr/local/bin/vector-lte-dns\n' > /etc/NetworkManager/dispatcher.d/90-vector-lte-dns
+        chmod 755 /etc/NetworkManager/dispatcher.d/90-vector-lte-dns
+    fi
+    cat > /etc/systemd/system/vector-lte.service <<U
+[Unit]
+Description=LTE over PPP (A7670E board on $LTE)
+After=network.target
+StartLimitIntervalSec=0
+[Service]
+ExecStartPre=/usr/bin/python3 $REPO/software/host/lte_modem.py --port $LTE --baud $LTE_BAUD --apn=$LTE_APN --pwrkey-active $LTE_PWRKEY
+ExecStart=/usr/sbin/pppd call vector-lte nodetach
+ExecStopPost=/usr/local/bin/vector-lte-state down
+Restart=always
+RestartSec=10
+[Install]
+WantedBy=multi-user.target
+U
+    systemctl daemon-reload
+    systemctl enable vector-lte.service
+    if [[ -e $LTE ]]; then systemctl restart --no-block vector-lte.service; else echo "no $LTE yet: vector-lte starts after the reboot"; fi
+elif [[ -f /etc/systemd/system/vector-lte.service ]]; then
+    systemctl disable --now vector-lte.service || true
 fi
 
 # I2C1 (GPIO2/3) for the nose board (VL53L8CX, compass) at 400 kHz, as /dev/i2c-1
@@ -217,4 +323,4 @@ if docker image inspect vector >/dev/null 2>&1; then
 else
     echo "no vector image yet: build it, then systemctl start vector-stack"
 fi
-echo "done: CAN=$CAN, profiles=$PROFILES, GNSS=${GNSS:-none}, nav=$NAV, links=$LINKS, ELRS=${ELRS:-none}, IO=${IO:-none}, IMU=$IMU, demo=$DEMO; status: systemctl status vector-stack"
+echo "done: CAN=$CAN, profiles=$PROFILES, GNSS=${GNSS:-none}, nav=$NAV, links=$LINKS, ELRS=${ELRS:-none}, IO=${IO:-none}, LTE=${LTE:-none}, IMU=$IMU, demo=$DEMO; status: systemctl status vector-stack"

@@ -42,3 +42,23 @@ def test_modem_found_by_driver(tmp_path):
         os.symlink(dev / 'drivers' / drv, dev / 'driver')
     assert modem_iface(str(tmp_path / 'net')) == 'enx0a1b2c'
     assert modem_iface(str(tmp_path / 'nothing')) is None
+
+
+def test_ppp_comes_first(tmp_path):
+    from vector_link.net import modem_iface
+    for iface in ('eth0', 'ppp0', 'wlan0'):
+        (tmp_path / 'net' / iface).mkdir(parents=True)
+    assert modem_iface(str(tmp_path / 'net')) == 'ppp0'
+
+
+def test_lte_status(tmp_path):
+    import json
+    import time
+    from vector_link.net import lte_status
+    f = tmp_path / 'lte.json'
+    assert lte_status(str(f)) is None
+    f.write_text(json.dumps({'state': 'registered', 'dbm': -73, 'operator': 'Orange RO', 't': time.time() - 5}))
+    st = lte_status(str(f))
+    assert st['dbm'] == -73 and 4 < st['age_s'] < 10
+    f.write_text('{broken')
+    assert lte_status(str(f)) is None

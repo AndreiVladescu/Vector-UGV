@@ -1,5 +1,7 @@
 """Network state from /proc and /sys (host networking in the container shows the host's)."""
+import json
 import os
+import time
 
 
 def operstate(iface):
@@ -48,13 +50,29 @@ def usb_serial_exists(port):
 
 
 def modem_iface(root='/sys/class/net', drivers=('rndis_host', 'cdc_ether', 'cdc_ncm', 'qmi_wwan')):
-    """The LTE modem's network interface, found by its USB driver (the name depends on the
-    modem's mode and the OS: usb0, enx..., wwan0)."""
+    """The LTE modem's network interface: ppp0 and on for the plug-in board over the UART, else
+    found by its USB driver (the name depends on the modem's mode and the OS: usb0, enx..., wwan0)."""
     try:
-        for iface in sorted(os.listdir(root)):
-            drv = os.path.realpath(os.path.join(root, iface, 'device', 'driver'))
-            if os.path.basename(drv) in drivers:
-                return iface
+        ifaces = sorted(os.listdir(root))
     except OSError:
-        pass
+        return None
+    for iface in ifaces:
+        if iface.startswith('ppp'):
+            return iface
+    for iface in ifaces:
+        drv = os.path.realpath(os.path.join(root, iface, 'device', 'driver'))
+        if os.path.basename(drv) in drivers:
+            return iface
     return None
+
+
+def lte_status(path='/run/vector/lte.json'):
+    """What software/host/lte_modem.py last saw (written before each dial; pppd holds the AT
+    port while the link is up): dict with state, dbm, operator, act, error and age_s, or None."""
+    try:
+        with open(path) as f:
+            st = json.load(f)
+        st['age_s'] = max(0.0, time.time() - st.get('t', 0))
+        return st
+    except (OSError, ValueError, AttributeError):
+        return None
