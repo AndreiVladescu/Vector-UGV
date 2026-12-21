@@ -90,16 +90,22 @@ class LinkNode(Node):
 
     def tick(self):
         now = time.monotonic()
-        cmd, action = self.m.step(now, home_ready=self.home is not None and now - self.fix_t < 5.0)
+        # home needs a point, a fresh fix and the waypoint follower listening (nav:=true)
+        home_ready = (self.home is not None and now - self.fix_t < 5.0
+                      and self.mission_pub.get_subscription_count() > 0)
+        cmd, action = self.m.step(now, home_ready=home_ready)
         if cmd is not None:
             t = Twist()
             t.linear.x, t.linear.y, t.angular.z = cmd
             self.cmd_pub.publish(t)
         self.publish_active(self.m.source or 'idle')
         if action == 'sentinel':
-            self.get_logger().warn('no radio and no operator: stopping and sitting down')
             if self.sentinel.service_is_ready():
+                self.get_logger().warn('no radio and no operator: stopping and sitting down')
                 self.sentinel.call_async(Trigger.Request())
+            else:  # ask again next tick
+                self.m.sat_down = False
+                self.get_logger().warn('no links, and gait_node/sentinel not there yet', throttle_duration_sec=5)
         elif action == 'home':
             self.get_logger().warn('no radio and no operator: walking home')
             path = GeoPath()

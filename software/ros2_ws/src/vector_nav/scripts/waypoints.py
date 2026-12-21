@@ -78,6 +78,7 @@ class WaypointFollower(Node):
             self.fix_t = time.monotonic()
 
     def on_mission(self, msg):
+        self.status = ''  # every mission gets an answer, even the same one as last time
         if not msg.poses:
             return self.stop('idle')
         if time.monotonic() - self.fix_t > 5.0:
