@@ -68,7 +68,7 @@ class BlackBoxNode(Node):
                 self.create_subscription(cls, topic, lambda data, topic=topic: self.on_msg(topic, data), qos, raw=True)
 
     def on_msg(self, topic, data):
-        now = time.time()
+        now = time.monotonic()  # a clock step (NTP after boot) mustn't empty or stall the buffer
         self.box.add(now, topic, data)
         reason = None
         if topic == '/gait_node/mode':
@@ -87,12 +87,12 @@ class BlackBoxNode(Node):
             self.box.trigger(now, reason)
 
     def on_save(self, req, res):
-        self.box.trigger(time.time(), 'manual')
+        self.box.trigger(time.monotonic(), 'manual')
         res.success, res.message = True, f'saving in {self.box.post_s:.0f} s'
         return res
 
     def check(self, now=None):
-        out = self.box.due(time.time() if now is None else now)
+        out = self.box.due(time.monotonic() if now is None else now)
         if out:
             self.write(*out)
 
@@ -117,8 +117,9 @@ class BlackBoxNode(Node):
             for i, topic in enumerate(sorted({m[1] for m in msgs})):
                 w.create_topic(rosbag2_py.TopicMetadata(id=i, name=topic, type=self.types[topic][0],
                                                         serialization_format='cdr'))
+            wall = time.time() - time.monotonic()  # stamps in wall time, as the robot's other logs
             for t, topic, data in msgs:
-                w.write(topic, data, int(t * 1e9))
+                w.write(topic, data, int((t + wall) * 1e9))
             del w  # closes the bag
         except Exception as e:  # noqa: BLE001: a full disk must not take the robot down
             self.get_logger().error(f'black box not saved: {e}')

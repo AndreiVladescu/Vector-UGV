@@ -1,23 +1,25 @@
 """The black box's memory and its reasons to save, no ROS here.
 
 Messages go in as (time, topic, serialized bytes); the last window_s seconds stay, at most
-max_hz per topic and max_bytes in all. trigger() starts a save: the buffer up to post_s
+max_hz per topic (not /diagnostics: many publishers share it, and a fault report is the point)
+and max_bytes in all. trigger() starts a save: the buffer up to post_s
 seconds later is what gets written, so the moments after the event are in it too."""
 import collections
 import math
 
 
 class BlackBox:
-    def __init__(self, window_s=120.0, post_s=10.0, max_hz=50.0, max_bytes=64 << 20):
+    def __init__(self, window_s=120.0, post_s=10.0, max_hz=50.0, max_bytes=64 << 20, unlimited=('/diagnostics',)):
         self.window_s, self.post_s, self.max_bytes = window_s, post_s, max_bytes
         self.min_dt = 1.0 / max_hz if max_hz > 0 else 0.0
+        self.unlimited = set(unlimited)
         self.buf = collections.deque()
         self.bytes = 0
         self.last = {}
         self.pending = None  # (save at, [reasons])
 
     def add(self, t, topic, data):
-        if t - self.last.get(topic, -math.inf) < self.min_dt:
+        if topic not in self.unlimited and t - self.last.get(topic, -math.inf) < self.min_dt:
             return
         self.last[topic] = t
         self.buf.append((t, topic, data))
