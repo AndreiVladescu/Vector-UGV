@@ -41,6 +41,7 @@ class Elrs(Node):
         self.stats = {}
         self.stats_t = 0.0
         self.switch = {}
+        self.disarmed_seen = False
         self.battery = None
         self.mode = ''
         self.lock = threading.Lock()
@@ -97,8 +98,8 @@ class Elrs(Node):
             return
         first = name not in self.switch
         self.switch[name] = high
-        if first:
-            return  # the position at start-up isn't a command
+        if first and not (name == 'estop' and high):
+            return  # the position at start-up isn't a command, except an e-stop already on
         if name == 'sentinel':
             client = self.sentinel if high else self.wake
             if client.service_is_ready():
@@ -117,6 +118,9 @@ class Elrs(Node):
         self.on_switch('sentinel', n[5] > 0.5)
         self.on_switch('estop', n[6] > 0.5)
         if n[4] <= 0.5:  # not armed
+            self.disarmed_seen = True
+            return
+        if not self.disarmed_seen:  # a radio that connects already armed has to disarm once first
             return
         db = lambda v: 0.0 if abs(v) < self.deadband else v  # noqa: E731
         speed = 0.3 + 0.7 * (n[2] + 1) / 2
