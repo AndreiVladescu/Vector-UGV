@@ -160,6 +160,8 @@ void VectorSystem::drain()
       pos_[l * 3 + 0] = s->coxa * kDeg;
       pos_[l * 3 + 1] = s->femur * kDeg;
       pos_[l * 3 + 2] = s->tibia * kDeg;
+      // the leg's servo current (A) on its femur effort: the gait node's contact_from "load"
+      eff_[l * 3 + 1] = s->current_ma / 1000.0;
       last_rx_[l] = Clock::now();
       seen_[l] = true;
     } else if (auto st = vector::can::decode_leg_status(*f)) {
