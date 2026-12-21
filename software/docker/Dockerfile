@@ -25,8 +25,10 @@ COPY docs/servos.md /ws/docs/servos.md
 COPY software/ros2_ws/src /ws/software/ros2_ws/src
 WORKDIR /ws/software/ros2_ws
 # one package at a time, two jobs: 2 GB of RAM is enough for that
-RUN . /opt/ros/jazzy/setup.sh && MAKEFLAGS=-j2 colcon build --parallel-workers 1 \
-      --cmake-args -DCMAKE_BUILD_TYPE=Release --event-handlers console_cohesion- 2>&1 | tail -5
+# (the log to a file, not through a pipe: a pipe's status is tail's, and a failed build would pass)
+RUN . /opt/ros/jazzy/setup.sh && (MAKEFLAGS=-j2 colcon build --parallel-workers 1 \
+      --cmake-args -DCMAKE_BUILD_TYPE=Release --event-handlers console_cohesion- > /tmp/colcon.log 2>&1 \
+      || { tail -60 /tmp/colcon.log; exit 1; }) && tail -5 /tmp/colcon.log
 
 FROM base AS runtime
 COPY --from=build /ws/software/ros2_ws/install /ws/install
