@@ -23,7 +23,7 @@ Both ends of a cable use the same footprint and pin order.
 | J-SWD (per MCU) | Debug | side board: 1 mm pads for PCBite probes (SWDIO, SWCLK, NRST) plus one shared 2.54 mm 1×02 (3V3, GND) per board; carrier and power board: TC2050 | SWDIO, SWCLK, NRST, 3V3, GND |
 | J-SWDREC | Carrier → any MCU | 1.27 mm 2×5 | CM5 GPIO SWD recovery |
 | J-ELRS | Carrier → receiver | JST-GH 4-pin | 5 V, GND, TX, RX |
-| J-LIDAR | Carrier (IO MCU) → lidar | JST-XH 4-pin | 1 TX (lidar → MCU PA1 through 1k; the pin is 5 V tolerant), 2 PWM (a 3.3 V copy of the motor PWM from PB1 through 1k and JP606, bridged by default; cut JP606 to leave the pin open), 3 GND, 4 5 V. LD06/LD19-type lidars (TX, PWM, GND, 5 V) plug in 1:1; an LDS01RR/LDS02RR uses pins 1, 3, 4 here and J-LIDARMOT for its motor, its end being JST-PH 2.0 |
+| J-LIDAR | Carrier (IO MCU) → lidar | JST-XH 4-pin | 1 TX (lidar → MCU PA1 through 1k; the pin is 5 V tolerant), 2 PWM (PB1 through 1k and JP606, bridged by default; PB1 is an input with `lidar_model` ld06/ld19, so the lidar holds its own 10 Hz; cut JP606 if one doesn't), 3 GND, 4 5 V. LD06/LD19-type lidars (TX, PWM, GND, 5 V) plug in 1:1; the LDS02RR uses pins 1, 3, 4 here and J-LIDARMOT for its motor, its end being JST-PH 2.0 |
 | J-LIDARMOT | Carrier → LDS02RR motor | JST-XH 2-pin | M+ (5 V), M− (low-side FET, PWM from the IO MCU) |
 | J-LTE | Carrier → A7670E board | 1x07 2.54 mm | GND, RXD, TXD, PWRKEY, VCC, GND, SLEEP; VCC is +5 V through JP801. The board's only LTE for now (the soldered-down A7670E is excluded from the board) |
 | J-CONSOLE | Carrier → USB-UART | 1x03 2.54 mm | GND, TX, RX (CM5 UART0) |

@@ -6,6 +6,7 @@
   gnss_port:=/dev/ttyAMA0 [gnss_baud:=115200]   NMEA GNSS on a UART: gnss/fix, gnss/vel
   io_port:=/dev/ttyAMA2                         the carrier's IO MCU: scan, gnss/fix, lora/rx, io/crsf
                                                 (with elrs_port:=io for the radio behind it)
+      [lidar_model:=ld19]                       lds02rr (default), or ld06 / ld19 on J-LIDAR
   imu:=true [imu_bus:=/dev/i2c-1]               LSM6DSV16X and the nose compass: imu, mag
   nav:=true                                     EKFs, navsat_transform, waypoint follower
   links:=true [elrs_port:=/dev/ttyAMA2] [lte_at_port:=/dev/ttyUSB2]
@@ -50,6 +51,7 @@ def generate_launch_description():
         DeclareLaunchArgument('gnss_port', default_value='', description='serial port of an NMEA receiver'),
         DeclareLaunchArgument('gnss_baud', default_value='115200'),
         DeclareLaunchArgument('io_port', default_value='', description="UART of the carrier's IO MCU"),
+        DeclareLaunchArgument('lidar_model', default_value='lds02rr', description='lds02rr, ld06 or ld19'),
         DeclareLaunchArgument('imu', default_value='false'),
         DeclareLaunchArgument('imu_bus', default_value='/dev/i2c-1'),
         DeclareLaunchArgument('links', default_value='false'),
@@ -98,7 +100,7 @@ def generate_launch_description():
         Node(
             package='vector_io',
             executable='io_bridge.py',
-            parameters=[{'port': LaunchConfiguration('io_port')}],
+            parameters=[{'port': LaunchConfiguration('io_port'), 'lidar_model': LaunchConfiguration('lidar_model')}],
             condition=IfCondition(PythonExpression(["'", LaunchConfiguration('io_port'), "' != ''"]))),
         Node(
             package='nmea_navsat_driver',

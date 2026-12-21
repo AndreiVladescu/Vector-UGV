@@ -23,6 +23,7 @@ services:
       - CAN_INTERFACE=${CAN_INTERFACE:-can0}
       - GNSS_PORT=${GNSS_PORT:-}
       - IO_PORT=${IO_PORT:-}
+      - LIDAR_MODEL=${LIDAR_MODEL:-lds02rr}
       - IMU=${IMU:-false}
       - NAV=${NAV:-false}
       - LINKS=${LINKS:-false}
@@ -39,7 +40,7 @@ services:
     command: >
       bash -c "if [ \"$${DEMO}\" = true ]; then exec ros2 launch vector_bringup demo.launch.py gnss_scale:=$${DEMO_GNSS_SCALE} can_interface:=$${CAN_INTERFACE}; fi;
       exec ros2 launch vector_bringup robot.launch.py hardware:=can can_interface:=$${CAN_INTERFACE}
-      $${GNSS_PORT:+gnss_port:=$${GNSS_PORT}} $${IO_PORT:+io_port:=$${IO_PORT}} imu:=$${IMU} nav:=$${NAV} links:=$${LINKS}
+      $${GNSS_PORT:+gnss_port:=$${GNSS_PORT}} $${IO_PORT:+io_port:=$${IO_PORT}} lidar_model:=$${LIDAR_MODEL} imu:=$${IMU} nav:=$${NAV} links:=$${LINKS}
       $${ELRS_PORT:+elrs_port:=$${ELRS_PORT}} $${LTE_AT_PORT:+lte_at_port:=$${LTE_AT_PORT}} rviz:=false"
     restart: unless-stopped
 

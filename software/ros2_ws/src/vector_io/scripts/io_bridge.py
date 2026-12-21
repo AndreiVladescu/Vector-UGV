@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """The carrier's IO MCU on UART2 (firmware/io-node) -> ROS.
 
-Publishes scan (LaserScan from the LDS01RR), gnss/nmea_sentence (for nmea_topic_driver), io/crsf
+Publishes scan (LaserScan from the lidar), gnss/nmea_sentence (for nmea_topic_driver), io/crsf
 (the receiver's CRSF frames, for elrs.py with port:=io), lora/rx and the MCU's housekeeping
 in /diagnostics. Takes io/crsf_out (telemetry to the receiver) and lora/tx. Services:
 io/lte_power (SetBool), io/beep (Trigger, two short beeps), io/bootloader (Trigger: resets
 the MCU into ST's ROM bootloader and lets go of the port for release_s, for io_flash.py).
-Parameters lidar_rpm (the LDS01RR's motor, the IO MCU holds it; 180-349 gives data, 0 = off)
-and beacon_s are sent again
-whenever the MCU restarts.
+Parameters lidar_model (lds02rr, or ld06 / ld19), lidar_rpm (the LDS02RR's motor, the IO MCU
+holds it; 180-349 gives data, 0 = off; an LD06/LD19 runs its own at 10 Hz) and beacon_s are
+sent again whenever the MCU restarts. lidar_clockwise defaults to true for an LD06/LD19 (their
+angles run clockwise), lidar_range_max to 6 m for the LDS02RR and 12 m for the LD06/LD19.
 """
 import struct
 import threading
@@ -34,7 +35,13 @@ class IoBridge(Node):
         p = lambda name, default: self.declare_parameter(name, default).value  # noqa: E731
         self.port, self.baud = p('port', '/dev/ttyAMA2'), p('baud', 1000000)
         self.lidar_frame, self.gnss_frame = p('lidar_frame', 'lidar'), p('gnss_frame', 'gnss')
-        self.turns = lidar.Turns(bins=p('lidar_bins', 360), yaw=p('lidar_yaw', 0.0), clockwise=p('lidar_clockwise', False))
+        self.lidar_model = p('lidar_model', 'lds02rr')
+        if self.lidar_model not in link.LIDAR_MODELS:
+            self.get_logger().error(f'lidar_model {self.lidar_model!r}: one of {", ".join(link.LIDAR_MODELS)}; using lds02rr')
+            self.lidar_model = 'lds02rr'
+        ld = link.LIDAR_MODELS[self.lidar_model] == 1
+        self.turns = lidar.Turns(bins=p('lidar_bins', 360), yaw=p('lidar_yaw', 0.0), clockwise=p('lidar_clockwise', ld),
+                                 range_max=p('lidar_range_max', 12.0 if ld else 6.0))
         self.lidar_rpm, self.beacon_s = p('lidar_rpm', 300), p('beacon_s', 30)
         self.release_s = p('release_s', 120.0)
         self.add_on_set_parameters_callback(self.on_params)
@@ -71,6 +78,7 @@ class IoBridge(Node):
                 return False
 
     def configure(self):
+        self.send(link.LIDAR_MODEL, bytes([link.LIDAR_MODELS[self.lidar_model]]))
         self.send(link.LIDAR_RPM, struct.pack('<H', max(0, min(400, self.lidar_rpm))))
         self.send(link.BEACON, struct.pack('<H', max(0, min(65535, self.beacon_s))))
 

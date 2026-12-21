@@ -5,8 +5,8 @@ pty, default /tmp/vector-io-sim) and follows the robot's own motion (odom/legs):
 
   GNSS   GGA and RMC at 1 Hz from a start point, moved by the leg odometry (gnss_scale to
          exaggerate it); satellites wander between 7 and 12
-  lidar  LDS01RR (XV-11) packets of a rectangular yard around the start point; the motor
-         spins at the rpm the bridge asks for (0 = stopped, no packets)
+  lidar  packets of a rectangular yard around the start point: LDS02RR (XV-11) at the rpm the
+         bridge asks for (0 = stopped, no packets), or LD06/LD19 at 10 Hz once it picks that model
   ELRS   RC channels at 50 Hz (sticks centred, not armed) and link statistics with a wandering LQ
   LoRa   a packet "base: ping N" every 20 s, LORA_TX answers, the beacon count
   status battery voltage draining with the walking current, 5 V rail, board temperature
@@ -76,6 +76,7 @@ class SimIo(Node):
         self.lte_en, self.lte_on_at = False, None
         self.beacon_s, self.beacons, self.next_beacon = 30, 0, time.monotonic() + 30
         self.lidar_rpm, self.lidar_index, self.lidar_due = 0, 0, 0.0
+        self.lidar_ld, self.ld_angle = False, 0.0
         self.lq, self.sats, self.ping_n, self.next_ping = 99.0, 9, 0, time.monotonic() + 10
         self.silent_until = 0.0
         self.last_t = time.monotonic()
@@ -135,6 +136,9 @@ class SimIo(Node):
             elif mtype == link.LIDAR_RPM and len(p) >= 2:
                 self.lidar_rpm = struct.unpack('<H', p[:2])[0]
                 log.info(f'lidar motor {self.lidar_rpm} rpm')
+            elif mtype == link.LIDAR_MODEL and p:
+                self.lidar_ld = p[0] == 1
+                log.info(f'lidar model {"LD06/LD19" if self.lidar_ld else "LDS02RR"}')
             elif mtype == link.BEACON and len(p) >= 2:
                 self.beacon_s = struct.unpack('<H', p[:2])[0]
             elif mtype == link.BOOTLOADER:
@@ -165,27 +169,40 @@ class SimIo(Node):
                 stats = struct.pack('<BBBbBBBBBb', rssi, rssi + 3, int(self.lq), 9, 0, 4, 2, rssi + 5, 100, 7)
                 self.send(link.CRSF, crsf_frame(CRSF_STATS, stats))
 
-        # 90 packets a turn at the asked speed, by the clock: the timer runs a little late
-        self.lidar_due = min(self.lidar_due + self.lidar_rpm * 90 / 60 * dt, 90)
+        # packets by the clock (the timer runs a little late): LDS02RR 90 a turn at the asked
+        # speed; LD06/LD19 37.5 a turn (12 points, 0.8 degrees apart) at its own 600 rpm
+        if self.lidar_ld:
+            self.lidar_due = min(self.lidar_due + 600 * 37.5 / 60 * dt, 40)
+        else:
+            self.lidar_due = min(self.lidar_due + self.lidar_rpm * 90 / 60 * dt, 90)
         while self.lidar_due >= 1:
             self.lidar_due -= 1
             if self.prm('lidar'):
-                self.send(link.LIDAR, self.lidar_packet())
+                self.send(link.LIDAR, self.ld_packet() if self.lidar_ld else self.lidar_packet())
+
+    def wall(self, ang, max_r):
+        hx, hy = self.prm('yard_x') / 2, self.prm('yard_y') / 2
+        dx, dy = math.cos(ang), math.sin(ang)
+        ts = [t for t in ((hx - self.x) / dx if dx > 1e-9 else None, (-hx - self.x) / dx if dx < -1e-9 else None,
+                          (hy - self.y) / dy if dy > 1e-9 else None, (-hy - self.y) / dy if dy < -1e-9 else None)
+              if t is not None and t > 0]
+        r = min(ts) if ts else 0.0
+        return r + random.gauss(0, 0.01) if 0.15 < r < max_r else 0.0
 
     def lidar_packet(self):
         index = self.lidar_index
         self.lidar_index = (index + 1) % 90
-        hx, hy = self.prm('yard_x') / 2, self.prm('yard_y') / 2
-        ranges = []
-        for j in range(4):
-            ang = self.yaw + math.radians(4 * index + j)  # counter-clockwise, as Turns expects by default
-            dx, dy = math.cos(ang), math.sin(ang)
-            ts = [t for t in ((hx - self.x) / dx if dx > 1e-9 else None, (-hx - self.x) / dx if dx < -1e-9 else None,
-                              (hy - self.y) / dy if dy > 1e-9 else None, (-hy - self.y) / dy if dy < -1e-9 else None)
-                  if t is not None and t > 0]
-            r = min(ts) if ts else 0.0
-            ranges.append(r + random.gauss(0, 0.01) if 0.15 < r < 6 else 0.0)
+        # counter-clockwise, as Turns expects by default for the LDS02RR
+        ranges = [self.wall(self.yaw + math.radians(4 * index + j), 6) for j in range(4)]
         return lidar.packet(self.lidar_rpm + random.uniform(-2, 2), index, ranges)
+
+    def ld_packet(self):
+        start = self.ld_angle
+        self.ld_angle = (start + 12 * 0.8) % 360
+        # clockwise, as the real one (the bridge defaults lidar_clockwise to true for it)
+        ranges = [self.wall(self.yaw - math.radians(start + 0.8 * j), 12) for j in range(12)]
+        return lidar.ld_packet(600 + random.uniform(-6, 6), start, ranges, step_deg=0.8,
+                               stamp_ms=int(time.monotonic() * 1000))
 
     def status(self):
         now = time.monotonic()

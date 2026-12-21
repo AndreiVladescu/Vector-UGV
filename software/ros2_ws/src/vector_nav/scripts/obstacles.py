@@ -4,7 +4,7 @@
                       ground assumed): where people, bikes, cars... stand
   /nose/tof/points    VL53L8CX zones that stand more than min_height above the ground
   /legs/<leg>/tof     the six leg rays, the same test
-  /scan               the LDS01RR, one plane above the body; returns within lidar_self_m of
+  /scan               the lidar, one plane above the body; returns within lidar_self_m of
                       the body centre are its own legs and are left out
 Points are kept keep_s seconds in odom, so they stay put while the robot walks, and give
   obstacles/grid       nav_msgs/OccupancyGrid around the robot (odom frame), for Foxglove

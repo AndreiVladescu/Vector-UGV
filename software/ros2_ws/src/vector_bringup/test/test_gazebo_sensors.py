@@ -1,4 +1,4 @@
-"""The simulated LDS01RR and leg ToF rays: a wall put 1 m ahead shows up on /scan and in the
+"""The simulated LDS02RR and leg ToF rays: a wall put 1 m ahead shows up on /scan and in the
 obstacle map's front sector, and standing on flat ground every leg ray sees the ground."""
 import math
 import os

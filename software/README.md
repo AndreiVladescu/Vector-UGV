@@ -74,7 +74,7 @@ Same controllers and gait node, with masses from `legs.yaml` and the joint effor
 
 Worlds: `flat`, `slope` (8°), `rough` (40 slabs, 1–3 cm, fixed layout). `level:=true` (or `ros2 param set /gait_node level true`) feeds the IMU tilt back into the body pose. On the 8° slope the body goes from −8.0° to 0.0°.
 
-The lidar and the leg ToF sensors are simulated too: a 360-ray GPU lidar on `/scan` (5 Hz, 0.15–6 m, like the LDS01RR, at the `lidar` frame on the top plate) and one ray per `<leg>_tof` (1.3 m), which `sim_tof.py` turns into the same `legs/<leg>/tof` Range messages `leg_monitor` publishes. So `nav:=true` runs the obstacle map on them. They render, so a headless Gazebo starts with `--headless-rendering`. Standing on flat ground every leg ray meets the ground about 0.4 m out; a wall put 1 m ahead reads 0.94 m on the lidar and 0.92 m in the map (`test_gazebo_sensors.py`).
+The lidar and the leg ToF sensors are simulated too: a 360-ray GPU lidar on `/scan` (5 Hz, 0.15–6 m, like the LDS02RR, at the `lidar` frame on the top plate) and one ray per `<leg>_tof` (1.3 m), which `sim_tof.py` turns into the same `legs/<leg>/tof` Range messages `leg_monitor` publishes. So `nav:=true` runs the obstacle map on them. They render, so a headless Gazebo starts with `--headless-rendering`. Standing on flat ground every leg ray meets the ground about 0.4 m out; a wall put 1 m ahead reads 0.94 m on the lidar and 0.92 m in the map (`test_gazebo_sensors.py`).
 
 ## Sentinel Stance
 
@@ -197,12 +197,12 @@ On the Pi (or the robot) in Docker: `DEMO=true` in `/etc/vector.env` (or `sudo D
 
 ## Carrier IO MCU and IMU
 
-The STM32C092 next to the CM5 (`firmware/io-node`) carries the ELRS receiver, the LDS01RR lidar, the MAX-M10S, the RFM95W and the battery / 5 V / NTC sensing, and talks to the CM5 on UART2 at 1 Mbaud. `io_bridge.py` turns that into `scan` (LaserScan, frame `lidar`), `gnss/nmea_sentence` (and through `nmea_topic_driver` the usual `gnss/fix`, `gnss/vel`), `io/crsf` for `elrs.py`, `lora/rx` / `lora/tx` and an `io: mcu` entry in `/diagnostics`. The MCU sends a LoRa position beacon every 30 s on its own (`beacon_s`, 0 = off), so a lost robot can be found with any SX127x receiver.
+The STM32C092 next to the CM5 (`firmware/io-node`) carries the ELRS receiver, the lidar (Xiaomi LDS02RR, or an LD06/LD19 with `lidar_model:=ld19`), the MAX-M10S, the RFM95W and the battery / 5 V / NTC sensing, and talks to the CM5 on UART2 at 1 Mbaud. `io_bridge.py` turns that into `scan` (LaserScan, frame `lidar`), `gnss/nmea_sentence` (and through `nmea_topic_driver` the usual `gnss/fix`, `gnss/vel`), `io/crsf` for `elrs.py`, `lora/rx` / `lora/tx` and an `io: mcu` entry in `/diagnostics`. The MCU sends a LoRa position beacon every 30 s on its own (`beacon_s`, 0 = off), so a lost robot can be found with any SX127x receiver.
 
 ```sh
 ros2 launch vector_bringup robot.launch.py hardware:=can io_port:=/dev/ttyAMA2 elrs_port:=io imu:=true nav:=true
 ros2 service call /io/lte_power std_srvs/srv/SetBool "{data: true}"
-ros2 param set /io_bridge lidar_rpm 0                      # lidar motor off (300 = 5 scans/s)
+ros2 param set /io_bridge lidar_rpm 0                      # LDS02RR motor off (300 = 5 scans/s); an LD06/LD19 always runs at 10 Hz
 ros2 run vector_io io_flash.py io-node.bin                 # new IO firmware through the ROM bootloader
 ```
 
