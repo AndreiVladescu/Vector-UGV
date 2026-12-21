@@ -13,7 +13,9 @@ STM32C092 on the power board, CAN node 7. It sets up the BQ7694202 and the BQ257
 | off | FETs open, SoC saved | sends SHUTDOWN once the button is released (TS2 low would wake it straight back up); USB-C keeps the BMS awake → charge |
 | fault | CM5 off | retries the BMS every 5 s |
 
-An MCU reset (watchdog, CAN update) finds the BMS configured and the FETs closed and carries on without touching them; the CM5's 5V_EN is pulled on in hardware, so the CM5 doesn't notice.
+An MCU reset (watchdog, CAN update) finds the BMS configured and the FETs closed and carries on without touching them; the CM5's 5V_EN is pulled on in hardware, so the CM5 doesn't notice. The state is kept in a RAM word that survives the reset, so charging or halting carries on as such instead of turning the robot on. A settings read that fails at boot is retried, never taken as a changed setting (CONFIG_UPDATE would open the FETs). A BMS that reset itself (POR in Battery Status) is set up again, and an ALL_FETS_ON that didn't take is sent again every second unless a protection has tripped.
+
+BMS protections: CUV 2.78 V, COV 4.25 V, OCC 8 A, OCD1 30 A for 99 ms, OCD2 40 A for 9.9 ms, SCD 80 A (1 mΩ shunt), no charging above 45 °C, no discharge below -20 °C.
 
 E-stop: while ROS sets the e-stop flag in SYNC (on and halting), the MCU pulls ESTOP_N low, and a diode on every leg cell holds its servo buck off. A stale SYNC lets go: the legs crouch and power down on their own then.
 

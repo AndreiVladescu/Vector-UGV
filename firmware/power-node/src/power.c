@@ -15,6 +15,7 @@
 #define PG_BAD_MS 500
 #define OFF_RETRY_MS 3000
 #define BMS_FAIL_LIMIT 5
+#define FET_RETRY_MS 1000
 
 static uint32_t now(struct power *p) { return p->hal->now_ms(p->hal->ctx); }
 static void out(struct power *p, enum pwr_out pin, bool on) { p->hal->out(p->hal->ctx, pin, on); }
@@ -142,11 +143,19 @@ static void boot_step(struct power *p)
         sum += p->bat.cell_mv[i];
     gauge_start(&p->gauge, p->cfg.capacity_mah, p->cfg.soc, (uint16_t)(sum / BQ_CELLS));
 
-    /* an MCU reset while running finds the BMS configured and the pack on: carry on */
+    /* an MCU reset while running finds the BMS configured and the pack on: carry on, in the
+       state it was in (charging has DSG on too, and must not turn the robot on) */
     bool running = !changed && (p->bat.fets & BQ_FET_DSG);
-    if (in(p, IN_BUTTON))
+    int resume = p->resume;
+    p->resume = -1;
+    bool button = in(p, IN_BUTTON);
+    if (button)
         p->long_done = true; /* the press that woke us isn't a shutdown request */
-    if (running || in(p, IN_BUTTON))
+    if (running && !button && resume == POWER_CHARGE)
+        enter(p, POWER_CHARGE);
+    else if (running && resume == POWER_HALTING)
+        enter(p, POWER_HALTING);
+    else if (running || button)
         enter(p, POWER_ON);
     else if (charger_in(p))
         enter(p, POWER_CHARGE);
@@ -191,6 +200,9 @@ static void poll_bms(struct power *p)
     if (bq_read(&p->bms, &p->bat)) {
         p->bms_fails = 0;
         p->bat_ok = true;
+        /* the BMS reset itself and runs on its defaults: configure it again */
+        if (p->bat.battery_status & BQ_ST_POR)
+            enter(p, POWER_BOOT);
     } else if (p->bms_fails < 255 && ++p->bms_fails >= BMS_FAIL_LIMIT) {
         p->bat_ok = false;
     }
@@ -280,6 +292,20 @@ static void after_halt(struct power *p)
     enter(p, charger_in(p) ? POWER_CHARGE : POWER_OFF);
 }
 
+/* An ALL_FETS_ON lost to an I2C error would leave the pack off for good: send it again. The
+   BMS's own protections still win, and a tripped one shows in the safety status. */
+static void keep_fets(struct power *p, uint32_t t)
+{
+    const struct bq_reading *r = &p->bat;
+    const uint8_t both = BQ_FET_CHG | BQ_FET_DSG;
+    if (!p->bat_ok || (r->fets & both) == both || r->safety_a || r->safety_b || r->safety_c)
+        return;
+    if (t - p->entered >= FET_RETRY_MS && t - p->fet_t >= FET_RETRY_MS) {
+        p->fet_t = t;
+        bq_fets(&p->bms, true);
+    }
+}
+
 static void state_step(struct power *p)
 {
     uint32_t t = now(p);
@@ -288,6 +314,7 @@ static void state_step(struct power *p)
         /* ROS's e-stop (the SYNC flag) pulls ESTOP_N, which holds every servo buck off in
            hardware. A stale SYNC lets go: the legs crouch and power down on their own then. */
         out(p, OUT_ESTOP, p->sync_estop && t - p->last_sync < SYNC_STALE_MS);
+        keep_fets(p, t);
         if (held(p, in(p, IN_HALTED), &p->halted_t, HALTED_MS)) {
             after_halt(p);
             break;
@@ -310,6 +337,7 @@ static void state_step(struct power *p)
             after_halt(p);
         break;
     case POWER_CHARGE:
+        keep_fets(p, t);
         if (held(p, !charger_in(p), &p->no_input_t, NO_INPUT_MS))
             enter(p, POWER_OFF);
         break;
@@ -346,10 +374,11 @@ static void led(struct power *p, uint32_t t)
 }
 
 void power_init(struct power *p, const struct power_hal *hal, uint16_t cell_mask, bool bms_crc,
-                const struct power_config *slot0, const struct power_config *slot1)
+                const struct power_config *slot0, const struct power_config *slot1, int resume)
 {
     memset(p, 0, sizeof(*p));
     p->hal = hal;
+    p->resume = resume;
     const struct power_config *c = config_newest(slot0, slot1);
     if (c) {
         p->cfg = *c;

@@ -161,6 +161,79 @@ static void test_mcu_reset_keeps_power(void)
     CHECK(sim.p.state == POWER_ON);
 }
 
+static void test_mcu_reset_nack(void)
+{
+    printf("MCU reset while on, BMS reads failing at first\n");
+    start(false, true, false);
+    sim.button = false;
+    power_sim_run(&sim, 500);
+    int cfgupdates = sim.bms.cfgupdates;
+    power_sim_boot(&sim);
+    sim.bms.fail_next = 3; /* a NACK on a settings read isn't a changed setting */
+    bool dropped = false;
+    for (int i = 0; i < 2000; i++) {
+        power_sim_run(&sim, 1);
+        dropped |= !(bq76942_sim_fets(&sim.bms) & BQ_FET_DSG);
+    }
+    CHECK(sim.bms.cfgupdates == cfgupdates);
+    CHECK(!dropped);
+    CHECK(sim.p.state == POWER_ON && !sim.bms.shutdown);
+}
+
+static void test_mcu_reset_while_charging(void)
+{
+    printf("MCU reset while charging\n");
+    start(false, false, true);
+    power_sim_run(&sim, 500);
+    CHECK(sim.p.state == POWER_CHARGE);
+    power_sim_boot(&sim);
+    power_sim_run(&sim, 500);
+    CHECK(sim.p.state == POWER_CHARGE); /* DSG is on, but the robot stays off */
+    CHECK(sim.outs[OUT_CM5_OFF]);
+
+    /* halting: carries on halting */
+    press(100);
+    press(2100);
+    CHECK(sim.p.state == POWER_HALTING);
+    power_sim_boot(&sim);
+    power_sim_run(&sim, 500);
+    CHECK(sim.p.state == POWER_HALTING);
+}
+
+static void test_bms_por(void)
+{
+    printf("BMS resets itself\n");
+    start(false, true, false);
+    sim.button = false;
+    power_sim_run(&sim, 500);
+    CHECK(sim.p.state == POWER_ON);
+    bq76942_sim_init(&sim.bms, false); /* defaults, FETs off, POR set */
+    power_sim_run(&sim, 1000);
+    CHECK(sim.bms.mem[0x9261 - BQS_MEM_BASE] == 0xFC); /* configured again */
+    CHECK(!sim.bms.por);
+    CHECK(sim.p.state != POWER_ON); /* the pack went off under the robot: not carrying on as if on */
+}
+
+static void test_fets_resent(void)
+{
+    printf("lost ALL_FETS_ON\n");
+    start(false, true, false);
+    sim.button = false;
+    power_sim_run(&sim, 500);
+    sim.bms.host_fets = false; /* as if the command at power-on never arrived */
+    power_sim_run(&sim, 1500);
+    CHECK(bq76942_sim_fets(&sim.bms) & BQ_FET_DSG);
+    CHECK(sim.p.state == POWER_ON);
+
+    /* a tripped protection is the BMS's call: nothing sent then */
+    bq76942_sim_cells(&sim.bms, 2700); /* under CUV */
+    power_sim_run(&sim, 300);
+    CHECK(sim.bms.safety_a & 0x04);
+    sim.bms.host_fets = false;
+    power_sim_run(&sim, 2000);
+    CHECK(!sim.bms.host_fets);
+}
+
 static void test_crc_errors(void)
 {
     printf("BMS CRC errors\n");
@@ -583,6 +656,10 @@ int main(void)
     test_button_wake(false);
     test_button_wake(true);
     test_mcu_reset_keeps_power();
+    test_mcu_reset_nack();
+    test_mcu_reset_while_charging();
+    test_bms_por();
+    test_fets_resent();
     test_crc_errors();
     test_charger_wake();
     test_spurious_wake();

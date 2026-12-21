@@ -18,6 +18,7 @@ struct power {
     struct gauge gauge;
 
     enum power_state state;
+    int resume; /* the state before an MCU reset, or -1 */
     uint32_t entered;
     uint8_t faults, flags;
     bool sync_estop;
@@ -31,12 +32,13 @@ struct power {
 
     bool pressed, long_done; /* button */
     uint32_t press_t;
-    uint32_t low_t, halted_t, no_input_t, pg_bad_t, off_t;
+    uint32_t low_t, halted_t, no_input_t, pg_bad_t, off_t, fet_t;
 };
 
-/* The two config slots from flash; NULL or invalid ones are skipped, defaults if neither is good. */
+/* The two config slots from flash; NULL or invalid ones are skipped, defaults if neither is good.
+   resume: the state kept across an MCU reset (in RAM that survives it), -1 after a power-up. */
 void power_init(struct power *p, const struct power_hal *hal, uint16_t cell_mask, bool bms_crc,
-                const struct power_config *slot0, const struct power_config *slot1);
+                const struct power_config *slot0, const struct power_config *slot1, int resume);
 void power_frame(struct power *p, const struct can_frame_t *f);
 /* call every millisecond */
 void power_tick(struct power *p);

@@ -15,6 +15,7 @@ struct bq76942_sim {
     bool awake, crc;
     uint8_t mem[BQS_MEM_SIZE];
     bool cfgupdate, fet_en, host_fets;
+    bool por; /* set at power-up, cleared when CONFIG_UPDATE ends */
     uint16_t subcmd;
     bool busy_once; /* the first readback after a subcommand says 0xFFFF */
     uint8_t buf[32], buf_len;

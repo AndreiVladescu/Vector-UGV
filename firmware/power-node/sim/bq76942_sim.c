@@ -26,6 +26,7 @@ void bq76942_sim_init(struct bq76942_sim *s, bool crc)
 {
     memset(s, 0, sizeof(*s));
     s->awake = true;
+    s->por = true;
     s->crc = crc;
     set16(s, 0x9234, 0x2982);
     *mem(s, 0x9236) = 0x0D;
@@ -104,7 +105,7 @@ static void subcommand(struct bq76942_sim *s, uint16_t cmd)
         break;
     }
     case BQ_SET_CFGUPDATE: s->cfgupdate = true; s->cfgupdates++; break;
-    case BQ_EXIT_CFGUPDATE: s->cfgupdate = false; break;
+    case BQ_EXIT_CFGUPDATE: s->cfgupdate = false; s->por = false; break;
     case BQ_FET_ENABLE: s->fet_en = !s->fet_en; break;
     case BQ_ALL_FETS_ON: s->host_fets = true; break;
     case BQ_ALL_FETS_OFF: s->host_fets = false; break;
@@ -175,7 +176,7 @@ static int16_t kelvin10(int16_t c) { return (int16_t)(c * 10 + 2732); }
 static void direct(struct bq76942_sim *s, uint8_t *regs)
 {
     memset(regs, 0, 0x80);
-    uint16_t st = s->cfgupdate ? BQ_ST_CFGUPDATE : 0;
+    uint16_t st = (s->cfgupdate ? BQ_ST_CFGUPDATE : 0) | (s->por ? BQ_ST_POR : 0);
     if (s->safety_a || s->safety_b || s->safety_c)
         st |= BQ_ST_SS;
     regs[0x03] = s->safety_a;

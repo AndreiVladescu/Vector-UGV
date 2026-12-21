@@ -78,11 +78,12 @@ void power_sim_init(struct power_sim *s, bool crc)
     bq25798_sim_init(&s->chg);
     s->hal = (struct power_hal){s, now_ms, delay_ms, i2c_write, i2c_read, out, in, send, save, diag};
     s->t = 1;
+    s->kept = -1;
 }
 
 void power_sim_boot(struct power_sim *s)
 {
-    power_init(&s->p, &s->hal, 0x0207, s->bms.crc, &s->flash[0], &s->flash[1]);
+    power_init(&s->p, &s->hal, 0x0207, s->bms.crc, &s->flash[0], &s->flash[1], s->kept);
 }
 
 bool power_sim_mcu_on(const struct power_sim *s) { return s->bms.awake; }
@@ -91,7 +92,9 @@ void power_sim_run(struct power_sim *s, uint32_t ms)
 {
     while (ms--) {
         chips_step(s, 1);
-        if (power_sim_mcu_on(s))
+        if (power_sim_mcu_on(s)) {
             power_tick(&s->p);
+            s->kept = s->p.state;
+        }
     }
 }

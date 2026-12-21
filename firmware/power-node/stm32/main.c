@@ -206,6 +206,24 @@ static void can_poll(void)
     }
 }
 
+/* the power state in the top 16 bytes of RAM, next to the bootloader's words: an MCU reset
+   while charging must not turn the robot on (DSG is on then too) */
+#define KEPT_STATE (*(volatile uint32_t *)0x200077F8u)
+#define KEPT_TAG 0x5057u
+
+static int kept_state(void)
+{
+    uint32_t v = KEPT_STATE;
+    if ((BOOT_RESET_CAUSE & RESET_POWER) || v >> 16 != KEPT_TAG || ((v >> 8) & 0xff) != (~v & 0xff))
+        return -1;
+    return (int)(v & 0xff);
+}
+
+static void keep_state(enum power_state s)
+{
+    KEPT_STATE = (uint32_t)KEPT_TAG << 16 | (uint32_t)(~s & 0xff) << 8 | s;
+}
+
 int main(void)
 {
     HAL_Init();
@@ -216,7 +234,7 @@ int main(void)
     watchdog();
 
     power_init(&power, &hal, CELL_MASK, BMS_CRC, (const struct power_config *)CONFIG_ADDR,
-               (const struct power_config *)(CONFIG_ADDR + FLASH_PAGE_SIZE));
+               (const struct power_config *)(CONFIG_ADDR + FLASH_PAGE_SIZE), kept_state());
 
     uint32_t last = HAL_GetTick();
     for (;;) {
@@ -228,6 +246,7 @@ int main(void)
         if (t != last) {
             last = t;
             power_tick(&power);
+            keep_state(power.state);
             HAL_IWDG_Refresh(&hiwdg);
         }
     }

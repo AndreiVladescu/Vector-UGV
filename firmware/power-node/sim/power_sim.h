@@ -17,6 +17,7 @@ struct power_sim {
     struct power_config flash[2];
     bool flash_fail;
     int saves;
+    int kept; /* the state in the RAM word that survives an MCU reset, -1 after power-up */
     void (*tx)(void *user, const struct can_frame_t *f);
     void *user;
     struct power_hal hal;
