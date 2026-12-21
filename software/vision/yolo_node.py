@@ -107,7 +107,10 @@ class SensorDetections(threading.Thread):
 
     def run(self):
         while True:
-            msg = json.loads(self.sock.recv(65536))
+            try:
+                msg = json.loads(self.sock.recv(65536))
+            except (ValueError, OSError):  # one bad datagram mustn't end the camera's detections
+                continue
             with self.lock:
                 self.msg, self.stamp = msg, time.monotonic()
 
