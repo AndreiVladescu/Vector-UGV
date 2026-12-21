@@ -7,7 +7,8 @@
 #   "" = none); LTE_AT=/dev/ttyUSB2 for a USB modem's signal ("" = default, don't ask it)
 #   LTE=/dev/ttyAMA4: the A7670E plug-in board over PPP (on the carrier), with LTE_APN=<apn>
 #   ("" = what the modem has), LTE_BAUD=921600, LTE_PWRKEY=low|high|none (how GPIO17 starts it)
-#   On the carrier: IO=/dev/ttyAMA2 (the IO MCU on UART2) with ELRS=io and GNSS="", IMU=true
+#   On the carrier: IO=/dev/ttyAMA2 (the IO MCU on UART2) with ELRS=io and GNSS="", IMU=true,
+#   LIDAR_MODEL=lds02rr (default) or ld06 / ld19
 #   DEMO=true: the operator page demo instead of the robot (no hardware needed)
 #   CAMERA_NETS=boxes=a.rpk,masks=b.rpk: the networks the operator page switches between (and off);
 #   default the YOLO11n detector and YOLO11n-seg from software/vision/export_imx.sh when installed.
@@ -37,6 +38,7 @@ LTE_APN=${LTE_APN:-}
 LTE_BAUD=${LTE_BAUD:-921600}
 LTE_PWRKEY=${LTE_PWRKEY:-low}
 IO=${IO:-}
+LIDAR_MODEL=${LIDAR_MODEL:-lds02rr}
 IMU=${IMU:-false}
 DEMO=${DEMO:-false}
 # the operator page switches between these (and off); built by software/vision/export_imx.sh
@@ -78,6 +80,7 @@ LINKS=$LINKS
 ELRS_PORT=$ELRS
 LTE_AT_PORT=$LTE_AT
 IO_PORT=$IO
+LIDAR_MODEL=$LIDAR_MODEL
 IMU=$IMU
 DEMO=$DEMO
 E
