@@ -115,7 +115,8 @@ public:
 
     // Foot contact for touchdown. "position": the measured joints put the foot higher than
     // commanded, i.e. something is in the way (the pots on the robot). "load": femur + tibia
-    // torque (Gazebo effort, leg current on the robot).
+    // torque in Gazebo (N m); on the robot the leg's servo current in A, on its femur effort, so
+    // contact_threshold is in A there.
     contact_from_ = declare_parameter("contact_from", std::string("position"));
     contact_height_ = declare_parameter("contact_height", 0.003);
     geo_ = geo;
@@ -150,6 +151,7 @@ public:
     power_pub_ = create_publisher<control_msgs::msg::DynamicInterfaceGroupValues>("leg_power/commands", 10);
     power_sub_ = create_subscription<control_msgs::msg::DynamicInterfaceGroupValues>(
       "leg_power/gpio_states", 10, [this](control_msgs::msg::DynamicInterfaceGroupValues::SharedPtr msg) {
+        last_power_ = now();
         for (size_t i = 0; i < msg->interface_groups.size() && i < msg->interface_values.size(); ++i) {
           const auto & v = msg->interface_values[i];
           for (size_t k = 0; k < v.interface_names.size() && k < v.values.size(); ++k) {
@@ -247,7 +249,8 @@ private:
       return;
     }
 
-    if (level_ && have_imu_ && (t - last_imu_).seconds() < 0.2) {
+    // only while walking: with the legs off or the body going down it can't follow, and would wind up
+    if (level_ && mode_ == Mode::Walk && have_imu_ && (t - last_imu_).seconds() < 0.2) {
       leveler_->update(imu_roll_, imu_pitch_, dt);
       pose_dirty_ = true;
     }
@@ -257,8 +260,21 @@ private:
     if (cmd_timeout_ > 0 && (t - last_cmd_).seconds() > cmd_timeout_) {
       cmd_ = {};  // gone for good, so it can't come back if the timeout is changed later
     }
+    // ros2_control drops a hardware component that reports an error, and its GPIO states stop:
+    // the legs are crouching on their own watchdog by then
+    if (have_power_ && (t - last_power_).seconds() > 0.5 &&
+      (mode_ == Mode::Walk || mode_ == Mode::Raising || mode_ == Mode::Gathering))
+    {
+      RCLCPP_ERROR(get_logger(), "no leg power state for 0.5 s (hardware down?), stopped");
+      set_mode(Mode::Halted);
+    }
     sentinel_step(t);
-    const vector::Twist2D cmd = mode_ == Mode::Walk ? cmd_ : vector::Twist2D{};
+    // all six legs seen up before the first step (on the robot; mock joints have no power state)
+    const bool legs_ok = !have_power_ || legs_were_up_;
+    if (mode_ == Mode::Walk && !legs_ok && (cmd_.vx != 0 || cmd_.vy != 0 || cmd_.wz != 0)) {
+      RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 2000, "not all legs active yet, not walking");
+    }
+    const vector::Twist2D cmd = mode_ == Mode::Walk && legs_ok ? cmd_ : vector::Twist2D{};
     if (!gait_->update(cmd, dt)) {
       RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 1000, "foot target out of reach");
     }
@@ -371,6 +387,13 @@ private:
       "gathering", "halted"};
     mode_ = m;
     mode_t_ = now();
+    if (m != Mode::Walk) {
+      cmd_ = {};  // an old command mustn't come back when walking resumes after a wake
+    }
+    if (m == Mode::Lowering || m == Mode::Sentinel) {
+      leveler_->reset();
+      pose_dirty_ = true;
+    }
     std_msgs::msg::String msg;
     msg.data = names[static_cast<int>(m)];
     mode_pub_->publish(msg);
@@ -402,12 +425,14 @@ private:
   {
     legs_active_ = active;
     have_power_ = true;
-    if (mode_ != Mode::Walk) {
+    // Powering checks the legs itself; in Raising and Gathering they were all up a moment ago
+    const bool standing_up = mode_ == Mode::Raising || mode_ == Mode::Gathering;
+    if (mode_ != Mode::Walk && !standing_up) {
       return;
     }
     if (active > 0.999) {
       legs_were_up_ = true;
-    } else if (legs_were_up_) {
+    } else if (legs_were_up_ || standing_up) {
       cmd_ = {};
       RCLCPP_ERROR(get_logger(), "a leg dropped out (see /diagnostics), stopped; "
         "~/sentinel then ~/wake to power-cycle the legs");
@@ -573,7 +598,7 @@ private:
   bool publish_odom_ = true;
   bool level_ = false, have_imu_ = false;
   double imu_roll_ = 0, imu_pitch_ = 0;
-  rclcpp::Time last_imu_;
+  rclcpp::Time last_imu_, last_power_;
   std::unique_ptr<vector::Leveler> leveler_;
   rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr imu_sub_;
   unsigned tick_count_ = 0;
