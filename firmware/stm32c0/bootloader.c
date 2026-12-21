@@ -80,6 +80,8 @@ int main(void)
     BOOT_FLAG = 0;
     if (flag != BOOT_FLAG_RUN) /* the reset we do ourselves to start the application doesn't count */
         BOOT_RESET_CAUSE = mcu_reset_cause();
+    else
+        RCC->CSR2 |= RCC_CSR2_RMVF; /* its software flag would stick to the next reset's cause */
     if (flag == BOOT_FLAG_RUN && boot_image_valid(&io))
         jump();
 
