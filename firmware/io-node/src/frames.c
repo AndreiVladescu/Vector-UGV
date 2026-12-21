@@ -76,6 +76,35 @@ bool xv11_feed(struct xv11 *l, uint8_t b)
     return false;
 }
 
+uint8_t ld_crc8(const uint8_t *p, int n)
+{
+    uint8_t c = 0;
+    while (n--) {
+        c ^= *p++;
+        for (int i = 0; i < 8; i++)
+            c = (uint8_t)(c & 0x80 ? c << 1 ^ 0x4D : c << 1);
+    }
+    return c;
+}
+
+bool ld_feed(struct ldl *l, uint8_t b)
+{
+    if ((l->n == 0 && b != LD_HEADER) || (l->n == 1 && b != LD_VERLEN)) {
+        l->n = b == LD_HEADER;
+        if (l->n)
+            l->buf[0] = b;
+        return false;
+    }
+    l->buf[l->n++] = b;
+    if (l->n < LD_LEN)
+        return false;
+    l->n = 0;
+    if (ld_crc8(l->buf, LD_LEN - 1) == l->buf[LD_LEN - 1])
+        return true;
+    l->bad++;
+    return false;
+}
+
 static int hex(char c)
 {
     if (c >= '0' && c <= '9')

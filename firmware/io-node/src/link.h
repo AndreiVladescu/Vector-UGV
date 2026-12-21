@@ -17,7 +17,7 @@ enum link_type {
     /* IO MCU -> CM5 */
     MSG_STATUS = 0x01,  /* 10 Hz, struct below */
     MSG_CRSF = 0x02,    /* a CRSF frame from the receiver, sync to CRC */
-    MSG_LIDAR = 0x03,   /* an XV-11 packet from the LDS01RR, 22 bytes */
+    MSG_LIDAR = 0x03,   /* a lidar packet: XV-11 (LDS02RR, 22 bytes) or LD06/LD19 (47 bytes) */
     MSG_NMEA = 0x04,    /* an NMEA sentence, '$' to the checksum, no CR LF */
     MSG_LORA_RX = 0x05, /* i16 RSSI dBm, i8 SNR x4, the packet */
     MSG_LORA_TX = 0x06, /* u8 0 sent, 1 radio busy, 2 duty cycle, 3 no radio */
@@ -28,7 +28,14 @@ enum link_type {
     MSG_LTE_POWER = 0x84, /* u8 on */
     MSG_LORA_SEND = 0x85, /* the packet, up to 64 bytes */
     MSG_BEACON = 0x86,    /* u16 interval s, 0 = off */
-    MSG_BOOTLOADER = 0x87 /* u32 LINK_BOOT_MAGIC: reset into ST's ROM bootloader on USART1 */
+    MSG_BOOTLOADER = 0x87, /* u32 LINK_BOOT_MAGIC: reset into ST's ROM bootloader on USART1 */
+    MSG_LIDAR_MODEL = 0x88 /* u8 lidar_model */
+};
+
+enum lidar_model {
+    LIDAR_LDS02RR = 0, /* XV-11 at 115200, its motor on our PWM */
+    LIDAR_LD = 1,      /* LD06 / LD19 at 230400, PB1 left open so it holds its own 10 Hz */
+    LIDAR_MODELS
 };
 
 enum status_flag {

@@ -34,6 +34,7 @@ static struct {
     uint32_t adc[ADCS];
     bool out[OUTS], in[INS];
     uint16_t pwm, hz;
+    int model;
     int bootloader;
     bool host_full;
     struct sx1276_sim radio;
@@ -65,12 +66,13 @@ static uint32_t h_adc(void *c, enum io_adc ch) { (void)c; return b.adc[ch]; }
 static void h_out(void *c, enum io_out p, bool on) { (void)c; b.out[p] = on; }
 static bool h_in(void *c, enum io_in p) { (void)c; return b.in[p]; }
 static void h_pwm(void *c, uint16_t d) { (void)c; b.pwm = d; }
+static void h_model(void *c, enum lidar_model m) { (void)c; b.model = m; }
 static void h_buzzer(void *c, uint16_t hz) { (void)c; b.hz = hz; }
 static void h_boot(void *c) { (void)c; b.bootloader++; }
 
 static struct io_hal hal = {
     .now_ms = h_now, .write = h_write, .adc_mv = h_adc, .out = h_out, .in = h_in, .lidar_pwm = h_pwm,
-    .buzzer = h_buzzer, .bootloader = h_boot, .version = 0x1234567, .reset_cause = 2,
+    .lidar_model = h_model, .buzzer = h_buzzer, .bootloader = h_boot, .version = 0x1234567, .reset_cause = 2,
 };
 static struct io io;
 
@@ -259,7 +261,7 @@ static void test_crsf(void)
 
 static void test_lidar(void)
 {
-    printf("LDS01RR packets\n");
+    printf("LDS02RR packets\n");
     start(true);
     uint8_t p[XV11_LEN], stream[4 * XV11_LEN + 8];
     int k = 0;
@@ -289,7 +291,7 @@ static void test_lidar(void)
 /* the motor: about 0.36 rpm per permille, 0.3 s time constant; packets carry its speed */
 static void test_lidar_motor(void)
 {
-    printf("LDS01RR motor loop\n");
+    printf("LDS02RR motor loop\n");
     start(true);
     float rpm = 0, due = 0;
     int idx = 0;
@@ -318,6 +320,72 @@ static void test_lidar_motor(void)
     host(MSG_LIDAR_RPM, (const uint8_t *)"\0\0", 2);
     run(100);
     CHECK_EQ(b.pwm, 0);
+}
+
+/* an LD06/LD19 packet: speed deg/s, angles 0.01 deg, 12 distances from mm0 */
+static void ld_packet(uint8_t *p, uint16_t speed, uint16_t start, uint16_t end, uint16_t mm0)
+{
+    uint8_t *q = p;
+    *q++ = LD_HEADER;
+    *q++ = LD_VERLEN;
+    q = put_u16(q, speed);
+    q = put_u16(q, start);
+    for (int i = 0; i < 12; i++) {
+        q = put_u16(q, (uint16_t)(mm0 + i));
+        *q++ = 200;
+    }
+    q = put_u16(q, end);
+    q = put_u16(q, 1234);
+    *q = ld_crc8(p, LD_LEN - 1);
+}
+
+static void test_lidar_ld(void)
+{
+    printf("LD06/LD19 packets\n");
+    start(true);
+    CHECK_EQ(b.model, LIDAR_LDS02RR);
+    uint8_t p[LD_LEN], stream[3 * LD_LEN + 4];
+    /* the same check value as vector_io/lidar.py (test_lidar.py) */
+    ld_packet(p, 3600, 0, 1100, 1000);
+    CHECK_EQ(p[LD_LEN - 1], 0x34);
+
+    /* LDS02RR mode ignores LD packets */
+    io_rx(&io, PORT_LIDAR, p, LD_LEN);
+    CHECK_EQ(count(MSG_LIDAR), 0);
+
+    const uint8_t ld = LIDAR_LD;
+    host(MSG_LIDAR_MODEL, &ld, 1);
+    CHECK_EQ(b.model, LIDAR_LD);
+    int k = 0;
+    stream[k++] = 0x54; stream[k++] = 0x10; /* a header with the wrong length byte */
+    for (int i = 0; i < 3; i++) {
+        ld_packet(p, 3600, (uint16_t)(i * 1200), (uint16_t)(i * 1200 + 1100), 1000);
+        if (i == 1)
+            p[10] ^= 1;
+        memcpy(stream + k, p, LD_LEN);
+        k += LD_LEN;
+    }
+    for (int i = 0; i < k; i += 7)
+        io_rx(&io, PORT_LIDAR, stream + i, k - i < 7 ? k - i : 7);
+    CHECK_EQ(count(MSG_LIDAR), 2);
+    CHECK_EQ(io.ld.bad, 1);
+    const struct msg *m = last(MSG_LIDAR);
+    CHECK(m && m->n == LD_LEN && !memcmp(m->p, p, LD_LEN));
+    CHECK(status().flags & ST_LIDAR);
+    CHECK_EQ(status().bad_lidar, 1);
+
+    /* it runs its own motor: no drive even when asked for a speed */
+    host(MSG_LIDAR_RPM, (const uint8_t *)"\x2c\x01", 2);
+    run(500);
+    CHECK_EQ(b.pwm, 0);
+
+    const uint8_t xv = LIDAR_LDS02RR, bad = 7;
+    host(MSG_LIDAR_MODEL, &bad, 1);
+    CHECK_EQ(b.model, LIDAR_LD);
+    host(MSG_LIDAR_MODEL, &xv, 1);
+    CHECK_EQ(b.model, LIDAR_LDS02RR);
+    run(100);
+    CHECK_EQ(b.pwm, 600); /* open-loop start again */
 }
 
 static void test_gnss(void)
@@ -542,6 +610,7 @@ int main(void)
     test_crsf();
     test_lidar();
     test_lidar_motor();
+    test_lidar_ld();
     test_gnss();
     test_status();
     test_outputs();

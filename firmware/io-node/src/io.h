@@ -8,7 +8,7 @@
 #include "link.h"
 #include "sx1276.h"
 
-/* The IO co-processor on the CM5 carrier: ELRS (CRSF), LDS01RR lidar, GNSS, the RFM95W, ADC
+/* The IO co-processor on the CM5 carrier: ELRS (CRSF), the lidar (LDS02RR or LD06/LD19), GNSS, the RFM95W, ADC
    housekeeping, buzzer and the LTE supply, all behind one UART to the CM5. */
 
 enum io_port { PORT_HOST, PORT_ELRS, PORT_LIDAR, PORT_GNSS, PORTS };
@@ -25,6 +25,9 @@ struct io_hal {
     void (*out)(void *ctx, enum io_out pin, bool on);
     bool (*in)(void *ctx, enum io_in pin);
     void (*lidar_pwm)(void *ctx, uint16_t permille); /* lidar motor drive, 0-1000 */
+    /* lidar UART speed and PWM pin for the model: LDS02RR 115200, PB1 the timer output;
+       LD06/LD19 230400, PB1 an input (the lidar's PWM pin open: its own speed control) */
+    void (*lidar_model)(void *ctx, enum lidar_model m);
     void (*buzzer)(void *ctx, uint16_t hz); /* 0 = off */
     void (*bootloader)(void *ctx);          /* doesn't return on the board */
     const struct sx1276_io *radio;
@@ -41,6 +44,8 @@ struct io {
     struct link_dec dec;
     struct crsf crsf;
     struct xv11 xv11;
+    struct ldl ld;
+    uint8_t lidar;           /* enum lidar_model */
     struct nmea nmea;
     struct sx1276 radio;
     struct gga gga;        /* the last GGA */
@@ -56,7 +61,7 @@ struct io {
     bool beep_sounding;
     uint32_t beep_t;
     uint32_t dropped;
-    /* lidar motor: closed loop on the speed in the packets */
+    /* LDS02RR motor: closed loop on the speed in the packets */
     uint16_t lidar_rpm;      /* target, 0 = off */
     uint16_t lidar_meas64;   /* last measured speed, 1/64 rpm */
     uint32_t t_motor;

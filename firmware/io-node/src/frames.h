@@ -22,7 +22,7 @@ struct crsf {
 bool crsf_feed(struct crsf *c, uint8_t b); /* frame in buf[0 .. buf[1] + 1] */
 uint8_t crsf_crc8(const uint8_t *p, int n);
 
-/* Neato XV-11 protocol (Roborock LDS01RR): 0xFA, index 0xA0-0xF9 (90 packets a turn, 4 degrees
+/* Neato XV-11 protocol (Xiaomi LDS02RR): 0xFA, index 0xA0-0xF9 (90 packets a turn, 4 degrees
    each), speed in 1/64 rpm, 4 x (distance 14 bits + flags, strength), 15-bit checksum */
 #define XV11_LEN 22
 
@@ -35,6 +35,21 @@ struct xv11 {
 bool xv11_feed(struct xv11 *l, uint8_t b);
 uint16_t xv11_checksum(const uint8_t *p); /* over the first 20 bytes */
 static inline uint16_t xv11_rpm64(const uint8_t *p) { return (uint16_t)(p[2] | p[3] << 8); }
+
+/* LDROBOT LD06 / LD19: 0x54, 0x2C, u16 speed deg/s, u16 start angle 0.01 deg, 12 x (u16 distance mm,
+   u8 intensity), u16 end angle, u16 timestamp ms, CRC-8 (poly 0x4D, init 0) over the first 46 bytes */
+#define LD_LEN 47
+#define LD_HEADER 0x54
+#define LD_VERLEN 0x2C
+
+struct ldl {
+    uint8_t buf[LD_LEN];
+    int n;
+    uint32_t bad;
+};
+
+bool ld_feed(struct ldl *l, uint8_t b);
+uint8_t ld_crc8(const uint8_t *p, int n);
 
 /* NMEA 0183: '$' ... '*' two hex digits, CR LF */
 #define NMEA_MAX 96

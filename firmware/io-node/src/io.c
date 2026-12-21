@@ -76,6 +76,7 @@ void io_init(struct io *io, const struct io_hal *hal)
     io->lora_free_at = t;
     hal->out(hal->ctx, OUT_LTE_EN, false);
     hal->lidar_pwm(hal->ctx, 0);
+    hal->lidar_model(hal->ctx, LIDAR_LDS02RR);
     if (hal->radio)
         sx1276_init(&io->radio, hal->radio);
     beep(io, BUZZER_HZ, 60, 0, 1);
@@ -118,6 +119,17 @@ static void host_msg(struct io *io, const uint8_t *m, int len)
         if (n >= 2)
             io->beacon_s = get_u16(p);
         break;
+    case MSG_LIDAR_MODEL:
+        if (n >= 1 && p[0] < LIDAR_MODELS && p[0] != io->lidar) {
+            io->lidar = p[0];
+            io->xv11.n = io->ld.n = 0;
+            io->lidar_seen = false;
+            io->lidar_i = 0;
+            io->lidar_duty = 0;
+            io->hal->lidar_pwm(io->hal->ctx, 0);
+            io->hal->lidar_model(io->hal->ctx, (enum lidar_model)io->lidar);
+        }
+        break;
     case MSG_BOOTLOADER:
         if (n >= 4 && get_u32(p) == LINK_BOOT_MAGIC) {
             io->hal->out(io->hal->ctx, OUT_LTE_EN, false);
@@ -149,7 +161,13 @@ void io_rx(struct io *io, enum io_port port, const uint8_t *data, int n)
             }
             break;
         case PORT_LIDAR:
-            if (xv11_feed(&io->xv11, b)) {
+            if (io->lidar == LIDAR_LD) {
+                if (ld_feed(&io->ld, b)) {
+                    io->lidar_seen = true;
+                    io->t_lidar = t;
+                    send(io, MSG_LIDAR, io->ld.buf, LD_LEN);
+                }
+            } else if (xv11_feed(&io->xv11, b)) {
                 io->lidar_seen = true;
                 io->t_lidar = t;
                 io->lidar_meas64 = xv11_rpm64(io->xv11.buf);
@@ -206,7 +224,7 @@ void io_status(const struct io *io, struct io_status *s)
     s->beacons = io->beacons;
     s->dropped = (uint16_t)io->dropped;
     s->bad_crsf = (uint16_t)io->crsf.bad;
-    s->bad_lidar = (uint16_t)io->xv11.bad;
+    s->bad_lidar = (uint16_t)(io->xv11.bad + io->ld.bad);
     s->bad_nmea = (uint16_t)io->nmea.bad;
     s->bad_link = (uint16_t)io->dec.bad;
 }
@@ -228,11 +246,12 @@ int io_beacon(const struct io *io, uint8_t out[BEACON_LEN])
     return BEACON_LEN;
 }
 
-/* The LDS01RR's motor is ours to drive: open loop until packets come in, then PI on their speed */
+/* The LDS02RR's motor is ours to drive: open loop until packets come in, then PI on their speed.
+   An LD06/LD19 runs its own motor, PB1 is an input then and the duty stays 0. */
 static void motor_poll(struct io *io, uint32_t t)
 {
     float duty = 0;
-    if (!io->lidar_rpm) {
+    if (!io->lidar_rpm || io->lidar == LIDAR_LD) {
         io->lidar_i = 0;
     } else if (!recent(io->lidar_seen, io->t_lidar, t, 300)) {
         io->lidar_i = duty = MOTOR_START;

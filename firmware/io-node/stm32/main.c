@@ -109,7 +109,7 @@ static void uarts_init(void)
     __HAL_RCC_USART4_CLK_ENABLE();
     uart_init(&uarts[PORT_HOST], 1000000, true);
     uart_init(&uarts[PORT_ELRS], 420000, true);
-    uart_init(&uarts[PORT_LIDAR], 115200, false); /* LDS01RR, XV-11 protocol */
+    uart_init(&uarts[PORT_LIDAR], 115200, false); /* LDS02RR until the CM5 says otherwise */
     uart_init(&uarts[PORT_GNSS], 9600, true); /* the MAX-M10S default */
     HAL_NVIC_SetPriority(HOST_IRQn, 1, 0);
     HAL_NVIC_SetPriority(ELRS_IRQn, 0, 0); /* 420 kbaud, the shortest byte time */
@@ -263,6 +263,24 @@ static void hal_lidar_pwm(void *ctx, uint16_t permille)
     TIM3->CCR4 = (LIDAR_PWM_ARR + 1) * permille / 1000;
 }
 
+static void hal_lidar_model(void *ctx, enum lidar_model m)
+{
+    (void)ctx;
+    const bool ld = m == LIDAR_LD;
+    NVIC_DisableIRQ(USART3_4_IRQn);
+    uart_init(&uarts[PORT_LIDAR], ld ? 230400 : 115200, false);
+    uarts[PORT_LIDAR].rx_tail = uarts[PORT_LIDAR].rx_head;
+    NVIC_EnableIRQ(USART3_4_IRQn);
+    GPIO_InitTypeDef g = {.Pin = LIDAR_PWM_PIN};
+    if (ld) {
+        g.Mode = GPIO_MODE_INPUT; /* the gate's 100k keeps Q602 off */
+    } else {
+        g.Mode = GPIO_MODE_AF_PP;
+        g.Alternate = LIDAR_PWM_AF;
+    }
+    HAL_GPIO_Init(LIDAR_PWM_PORT, &g);
+}
+
 static void hal_buzzer(void *ctx, uint16_t hz)
 {
     (void)ctx;
@@ -324,7 +342,7 @@ int main(void)
 
     static const struct io_hal hal = {
         .now_ms = hal_now, .write = hal_write, .adc_mv = hal_adc, .out = hal_out, .in = hal_in,
-        .lidar_pwm = hal_lidar_pwm, .buzzer = hal_buzzer, .bootloader = hal_bootloader,
+        .lidar_pwm = hal_lidar_pwm, .lidar_model = hal_lidar_model, .buzzer = hal_buzzer, .bootloader = hal_bootloader,
         .radio = &radio_io, .version = FW_VERSION,
     };
     static struct io_hal h;

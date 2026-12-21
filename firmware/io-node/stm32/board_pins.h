@@ -34,7 +34,7 @@
 #define ELRS_PINS (GPIO_PIN_2 | GPIO_PIN_3)
 #define ELRS_AF GPIO_AF1_USART2
 #endif
-/* USART4 RX from the LDS01RR, 115200 (its RX unused) */
+/* USART4 RX from the lidar: LDS02RR 115200, LD06/LD19 230400 (its RX unused) */
 #define LIDAR_PORT GPIOA
 #define LIDAR_PIN GPIO_PIN_1
 #define LIDAR_AF GPIO_AF9_USART4
