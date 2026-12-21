@@ -40,3 +40,6 @@ __pycache__/
 # Local assistant config
 CLAUDE.md
 .claude/
+
+# Fab outputs (regenerated from the boards)
+hardware/*/fab/

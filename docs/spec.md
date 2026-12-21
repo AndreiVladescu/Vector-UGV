@@ -4,7 +4,7 @@ Versatile Edge Compute & Terrain Observation Robot. An 18-DOF hexapod built as a
 
 The main idea is "Sentinel Stance". The robot walks to a spot, lowers its body to the ground and cuts power to all servos. It then sits there for hours as a low-power sensor node (camera, SDR, GNSS, 4G). To get up again it powers the legs one at a time, starting each servo at the angle it actually measures, so nothing jerks.
 
-Constraints: low budget. PCBs and stencils come from PCBWay and I assemble them myself. All mechanical parts are printed (PETG, TPU feet) and designed in Fusion 360. ICs come from Mouser.
+Constraints: low budget. PCBs and stencils come from JLCPCB (their standard rules) and I assemble them myself. All mechanical parts are printed (PETG, TPU feet) and designed in Fusion 360. ICs come from Mouser.
 
 Already on hand: CM5 (Wi-Fi, 8 GB eMMC), Pi 5 + AI HAT+ 2, 18× MG996R, AD9363 SDR (2T2R), HackRF, Pi AI Camera (IMX500), a USB camera, 18650 cells from e-scooter packs, a spot welder, GX-12 connectors, a CANable, MCP2515 modules, 2 CH32V003 dev boards.
 
