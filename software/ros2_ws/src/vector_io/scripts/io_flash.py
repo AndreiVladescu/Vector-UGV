@@ -3,9 +3,11 @@
 
   io_flash.py io-node.bin [--port /dev/ttyAMA2]
 
-With io_bridge running, asks it (io/bootloader) to reset the MCU into the bootloader and let
-go of the port; without it, sends the bootloader message itself. Then vector_io.stm32boot
-erases, writes, verifies and starts the image.
+With io_bridge running, asks it (io/bootloader) to let go of the port, and to reset the MCU into
+the bootloader if the application is talking. Then it probes for the bootloader, sends the
+request itself if nothing answers, and vector_io.stm32boot erases, writes, verifies and starts
+the image. The probe only ever runs on a free port: opening it at 115200 8E1 under the bridge
+would change the bridge's settings too.
 """
 import argparse
 import sys
@@ -17,25 +19,26 @@ from vector_io import link, stm32boot
 
 
 def via_bridge(timeout=3.0):
+    """None: no bridge; 'sent': it asked the MCU for the bootloader; 'released': port free only."""
     try:
         import rclpy
         from std_srvs.srv import Trigger
     except ImportError:
-        return False
+        return None
     rclpy.init()
     node = rclpy.create_node('io_flash')
     try:
         cli = node.create_client(Trigger, 'io/bootloader')
         if not cli.wait_for_service(timeout_sec=timeout):
-            return False
+            return None
         fut = cli.call_async(Trigger.Request())
         rclpy.spin_until_future_complete(node, fut, timeout_sec=timeout)
         res = fut.result()
         if res is None or not res.success:
             print('io_bridge:', res.message if res else 'no answer')
-            return False
+            return None
         print('io_bridge:', res.message)
-        return True
+        return 'sent' if 'requested' in res.message else 'released'
     finally:
         node.destroy_node()
         rclpy.shutdown()
@@ -59,19 +62,21 @@ def main():
     def rom():
         return serial.Serial(a.port, a.baud, parity=serial.PARITY_EVEN, timeout=0.5)
 
-    # an earlier update cut short leaves the ROM bootloader running (or starting at power-on):
-    # ask it first, since a 1 Mbaud message would make a fresh one lock onto the wrong baud rate
+    # the bridge first, so the port is free for the probe
+    if via_bridge() == 'sent':
+        time.sleep(0.3)
+    # a bootloader already running (asked for just now, or an earlier update cut short) answers
+    # the probe; a 1 Mbaud message first would make a fresh one lock onto the wrong baud rate
     with rom() as s:
         try:
             stm32boot.Bootloader(s).sync(tries=1)
             synced = True
-            print('ROM bootloader already running')
+            print('ROM bootloader running')
         except stm32boot.BootError:
             synced = False
     if not synced:
-        if not via_bridge():
-            print(f'no io_bridge, sending the bootloader request on {a.port}')
-            direct(a.port)
+        print(f'sending the bootloader request on {a.port}')
+        direct(a.port)
         time.sleep(0.3)
     with rom() as s:
         try:

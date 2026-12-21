@@ -84,10 +84,23 @@ class IoBridge(Node):
 
     def on_params(self, params):
         for prm in params:
+            if prm.name in ('port', 'baud'):
+                return SetParametersResult(successful=False, reason=f'{prm.name} is read at start only')
+            if prm.name == 'lidar_model' and prm.value not in link.LIDAR_MODELS:
+                return SetParametersResult(successful=False, reason=f'one of {", ".join(link.LIDAR_MODELS)}')
+        for prm in params:
             if prm.name == 'lidar_rpm':
                 self.lidar_rpm = prm.value
             elif prm.name == 'beacon_s':
                 self.beacon_s = prm.value
+            elif prm.name == 'lidar_model':
+                self.lidar_model = prm.value
+            elif prm.name == 'lidar_clockwise':
+                self.turns.clockwise = prm.value
+            elif prm.name == 'lidar_yaw':
+                self.turns.yaw = prm.value
+            elif prm.name == 'lidar_range_max':
+                self.turns.range_max = prm.value
         self.configure()
         return SetParametersResult(successful=True)
 
@@ -101,16 +114,23 @@ class IoBridge(Node):
         return res
 
     def bootloader(self, req, res):
-        res.success = self.send(link.BOOTLOADER, struct.pack('<I', link.BOOT_MAGIC))
-        if res.success:
-            time.sleep(0.05)
-            with self.lock:
+        # the request only when the application is talking: a ROM bootloader that is already
+        # running (an update cut short) would lock onto 1 Mbaud from it. The port goes free either way.
+        alive = self.status is not None and time.monotonic() - self.status_t < 1.0
+        sent = alive and self.send(link.BOOTLOADER, struct.pack('<I', link.BOOT_MAGIC))
+        time.sleep(0.05)
+        with self.lock:
+            res.success = self.ser is not None
+            if self.ser is not None:
                 self.ser.close()
                 self.ser = None
                 self.release_until = time.monotonic() + self.release_s
-            res.message = f'ROM bootloader on {self.port}, port free for {self.release_s:.0f} s'
+        if not res.success:
+            res.message = f'{self.port} not open'
         else:
-            res.message = 'no IO MCU'
+            res.message = (f'ROM bootloader requested on {self.port}' if sent else
+                           f'no status from the IO MCU, nothing sent on {self.port}') + \
+                f', port free for {self.release_s:.0f} s'
         return res
 
     # ---- from the MCU ----
