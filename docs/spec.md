@@ -20,9 +20,8 @@ Four designs, five boards:
 | Nose board | 1 | 4 | VL53L8CX front ToF, MMC5983MA compass, Pi camera mount |
 
 ```
-[120Ω] L3 ─ L2 ─ L1 ── CM5 carrier ── R1 ─ R2 ─ R3 [120Ω]      one CAN bus, 1 Mbit/s
-       └ side board L ┘      │         └ side board R ┘
-                       power board (stub)
+[120Ω] L3 ─ L2 ─ L1 ── CM5 carrier ── R1 ─ R2 ─ R3 ── power board [120Ω]      one CAN bus, 1 Mbit/s
+       └ side board L ┘                └ side board R ┘
 
 power board ──VBAT──► side L, side R, carrier (3× XT30; the carrier makes its own 5 V)
 carrier ──J-NOSE (I2C, 3V3) + CSI ribbon──► nose board
@@ -43,7 +42,7 @@ Both sides use the same PCB, rotated 180°, at most 100 mm long. Each side board
 - **Leg ID:** three solder jumpers to 3V3 per cell, read as GPIOs with pull-downs: two give the cell's position on the board, one (shared by the board) the side. Details in `interfaces.md`.
 - **SWD:** pads for debugging and recovery.
 
-Shared on the board: an XT30 input, a low-Iq 3.3 V buck (stays on in Sentinel), CAN in/out on JST-XH, and a termination jumper at the outer end.
+Shared on the board: an XT30 input, a low-Iq 3.3 V buck (stays on in Sentinel), CAN in/out on JST-XH, and a termination jumper, closed only on side board L.
 
 About 24 MCU pins in total: 3 PWM, 8 ADC, 3 CAN, 1–2 oscillator, 2 ToF, 3 SWD/NRST, 3 buck control/LED. Check the fit in CubeMX before layout.
 

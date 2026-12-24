@@ -17,7 +17,7 @@ Both ends of a cable use the same footprint and pin order.
 | J-USBDEV | Carrier ↔ laptop or Pi supply | USB-C receptacle | CM5 USB 2.0 for rpiboot; VBUS into +5 V through an ideal diode, so a Pi 27 W supply runs the carrier alone |
 | J-SYSCTL | Power board ↔ Carrier | JST-XH 6-pin | the power board's control lines to the carrier; see below |
 | J-CAN (×2) | Carrier ↔ side boards | JST-XH 4-pin; on the side board only J102 (out) is XH, J101 (in) is a 2.54 mm 1×04 header, glued | CANH, CANL, GND, ESTOP_N |
-| J-CAN (power) | Power board → CAN bus | JST-XH 4-pin, the J-CAN pinout (power board J101) | the power MCU on the bus, and ESTOP_N; where it plugs in is TBD, see below |
+| J-CAN (power) | Side board R → Power board | JST-XH 4-pin both ends, the J-CAN pinout (side board J102, power board J101) | the power MCU at the end of the bus, and ESTOP_N |
 | J-SERVO (×9 per side) | Side board → servo | 2.54 mm header 1×04, three separate strips per leg 2.6 mm apart, glued | GND, V+ (6 V), PWM, POT |
 | J-TOF (×3 per side) | Side board → ToF | 2.54 mm header 1×04 | 3V3, GND, SDA, SCL |
 | J-SWD (per MCU) | Debug | side board: 1 mm pads for PCBite probes (SWDIO, SWCLK, NRST) plus one shared 2.54 mm 1×02 (3V3, GND) per board; carrier and power board: TC2050 | SWDIO, SWCLK, NRST, 3V3, GND |
@@ -35,11 +35,10 @@ Board-to-board cables are JST-XH (2.5 mm, horizontal headers). JST-GH stays only
 ## CAN bus
 
 ```
-[120Ω] L3 ─ L2 ─ L1 ── J-CAN ── CARRIER (pass-through) ── J-CAN ── R1 ─ R2 ─ R3 [120Ω]
-                                POWER BOARD ── J-CAN (power), TBD
+[120Ω] L3 ─ L2 ─ L1 ── J-CAN ── CARRIER (pass-through) ── J-CAN ── R1 ─ R2 ─ R3 ── J-CAN (power) ── POWER BOARD [120Ω]
 ```
 
-TBD: the power board's J101 has no mate yet. The carrier's two J-CAN both go to the side boards, so the power board needs a third J-CAN on the carrier (a stub under 30 cm) or a place at one end of the bus, with the 120 Ω there.
+The power board is always the last one: its 120 Ω (R115) is fixed, and it plugs into side board R's CAN out. The other end is side board L, with its jumper JP109 closed. JP109 on side board R stays open. The bus and ESTOP_N need the whole chain plugged in: without side board R the power MCU is off the bus.
 
 J-CAN pinout (JST-XH 4-pin):
 

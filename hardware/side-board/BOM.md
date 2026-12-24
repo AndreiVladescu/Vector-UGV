@@ -58,7 +58,7 @@ About **€10 per leg cell**, ICs included.
 | 1 | CAN in (J101) | 2.54 mm pin header 1×04 | TH, vertical | 0.05 | CANH, CANL, GND, ESTOP_N; no room for an XH between J102 and H101, glued |
 | 1 | CAN out (J102) | JST XH 4-pin B4B-XH-A | TH, vertical | 0.20 | same pinout |
 | 1 | CAN ESD | NUP2105LT1G | SOT-23 | 0.30 | both connectors are on the same bus |
-| 1 | CAN termination | 120 Ω + solder jumper | 0402 | 0.01 | close the jumper only at the outer end of the bus |
+| 1 | CAN termination | 120 Ω + solder jumper | 0402 | 0.01 | JP109: close it on side board L only; the power board terminates the other end |
 | 1 | SWD power | 1×02 pin header, 2.54 mm (J104): 3V3, GND | TH | 0.05 | shared by the three cells, for jumper wires |
 | 4 | Mounting holes | M3 | PCB | – | |
 
