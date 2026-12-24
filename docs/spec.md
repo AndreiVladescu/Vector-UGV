@@ -17,7 +17,7 @@ Four designs, five boards:
 | Side board | 2 | 4 | 3 leg cells, each with STM32C092, TCAN332DR, TPS56A37 6 V buck |
 | Power & BMS | 1 | 4, 2 oz | BQ7694202, BQ25798 (USB-C), STM32C092 |
 | CM5 carrier | 1 | 4, impedance-controlled | CM5, 5 V buck (TPS56A37), M.2, MCP251863, STM32C092 IO MCU, LoRa, A7670E LTE and GNSS (own sheets), IMU |
-| Nose board | 1 | 2 | VL53L8CX front ToF, MMC5983MA compass, Pi camera mount |
+| Nose board | 1 | 4 | VL53L8CX front ToF, MMC5983MA compass, Pi camera mount |
 
 ```
 [120Ω] L3 ─ L2 ─ L1 ── CM5 carrier ── R1 ─ R2 ─ R3 [120Ω]      one CAN bus, 1 Mbit/s
@@ -67,7 +67,7 @@ Battery protection, USB-C charging and soft power, with a power MCU on CAN. BOM 
 - **CAN:** MCP251863 (MCP2518FD plus transceiver in one package), which shows up as `can0` through the mainline `mcp251xfd` driver. The bus passes through the carrier, with no termination on it.
 - **LTE:** SIMCom A7670E on UART4, on its own sheet. On the board: a ready A7670E board on J801 (1x07 2.54 mm: GND, RXD, TXD, PWRKEY, VCC, GND, SLEEP), powered from +5 V through JP801, 1k in series on its four signals to the CM5 GPIOs; it brings its own SIM holder and antenna connectors. The soldered-down module stays on the sheet but is excluded from the board (`todo.md`): 3.8 V from a TPS62933 on VBAT, switched by the IO MCU so a hung modem can be power-cycled; nano-SIM; U.FL for LTE and GNSS; a TXS0104E for the 1.8 V UART, DTR and STATUS; PWRKEY through a transistor; the module's GNSS looped into its UART3, so NMEA comes over the AT port. With the plug-in board, the IO MCU's LTE_EN switches nothing: the board is on whenever 5 V is. The GNSS variant of the module (A7670E-LASE, check before ordering) is the second GNSS.
 - **GNSS:** on its own sheet, on a UART of the IO MCU, time pulse also to a CM5 GPIO. Either a u-blox MAX-M10S soldered down (LNA and SAW filter inside, which matters because LTE band 3 uplink sits close to GPS L1; the active antenna is fed from its VCC_RF) or a ready GNSS module on a 1x04 2.54 mm header (GND, RX, TX, VCC). Two solder bridges pick the header's supply, 3.3 V closed and 5 V open by default, since many GNSS boards take either; 1k series resistors on RX/TX keep a 5 V board from driving the STM32 hard. The sheet is DNP on the prototype; the pads stay. The second GNSS is the one in the LTE module.
-- **Nose board connector (J-NOSE):** 3V3 and I2C for the front sensors, plus the CSI connector for the camera ribbon. On the nose board it is J1 on the back; J2 on the front shares its pads as an alternative, fitted instead of J1 with a reversed cable. An I2C header for an external compass stays as a fallback.
+- **Nose board connector (J-NOSE):** 3V3 and I2C for the front sensors, plus the CSI connector for the camera ribbon. On the nose board it is J1 on the back; J2 on the front is the alternative, fitted instead of J1, same cable. An I2C header for an external compass stays as a fallback.
 - **SDR:** the AD9363 on USB for now. The RJ45 (GbE, far more bandwidth than the SDR's USB 2.0) stays on the sheet, excluded from the board (`todo.md`).
 - **IMU:** ST LSM6DSV16X on the CM5's I2C1, interrupt on a GPIO.
 - **IO MCU:** an STM32C092, the same part as the leg cells and the power board, takes the slow serial devices off the CM5, which has only five UARTs on fixed pins. It talks to the CM5 over UART2 at 1 Mbaud and handles ELRS (CRSF, 420 kbaud), the lidar (115.2 kbaud in, motor PWM out), the GNSS and the LoRa radio, plus the ADC housekeeping (VBAT, 5 V rail, board temperature), a buzzer, and the LTE module's power switch and STATUS. That's about 35 kB/s in total, a third of the link. It also keeps the LoRa position beacon going if Linux hangs.
@@ -89,7 +89,7 @@ CM5 UARTs: console, IO MCU, LTE; UART3 is spare. GPIO allocation in `docs/interf
 
 ### Nose board
 
-A small 2-layer board in the nose cone, looking forward through an opening in the shell. It carries the sensors that need to see ahead or stay away from the power wiring:
+A small 4-layer board in the nose cone, looking forward through an opening in the shell. It carries the sensors that need to see ahead or stay away from the power wiring:
 
 - **VL53L8CX front ToF** (8×8 zones, up to ~4 m, 1–2 m in direct sun, 65° diagonal FoV), soldered directly: the chip is 35 RON against 150+ for a breakout. It gives measured distance to what the camera sees. The VL53L9CX (54×42 zones over MIPI CSI) was considered: far better data, but no Pi 5 / CM5 driver yet and about 8× the price, so it stays a possible upgrade.
   - Supplies: AVDD 3.3 V from the carrier (43–50 mA ranging), CORE_1V8 and IOVDD from one 1.8 V LDO (TLV75518P class, ≥ 150 mA). IOVDD can't be 3.3 V.

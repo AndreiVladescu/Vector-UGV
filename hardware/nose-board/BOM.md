@@ -1,6 +1,6 @@
 # Nose board BOM
 
-Small 2-layer board in the nose cone: front ToF, compass, and the Pi camera screwed on next to the ToF. Design notes in `docs/spec.md` (Nose board), connector in `docs/interfaces.md` (J-NOSE). Prices single-unit, rounded.
+Small 4-layer board in the nose cone: front ToF, compass, and the Pi camera screwed on next to the ToF. Design notes in `docs/spec.md` (Nose board), connector in `docs/interfaces.md` (J-NOSE). Prices single-unit, rounded.
 
 | Qty | Part | Value / MPN | Package | ~€ | Notes |
 |---|---|---|---|---|---|

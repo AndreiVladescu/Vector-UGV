@@ -6152,8 +6152,7 @@
 	)
 	(symbol
 		(lib_id "Connector_Generic:Conn_01x08")
-		(at 73.025 67.945 0)
-		(mirror x)
+		(at 73.025 65.405 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
