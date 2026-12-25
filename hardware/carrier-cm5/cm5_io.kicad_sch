@@ -14703,7 +14703,7 @@
 		)
 		(uuid "c1212456-d2b9-440c-9946-508c16588497")
 	)
-	(label "ESTOP_N"
+	(label "ESTOP_CM5"
 		(at 125.095 94.615 0)
 		(effects
 			(font
@@ -18446,7 +18446,116 @@
 			)
 		)
 	)
+	(wire
+		(pts
+			(xy 191.77 269.24) (xy 196.85 269.24)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "2d1248ad-dbbf-454b-a75f-b52c0aec21cd")
+	)
+	(wire
+		(pts
+			(xy 204.47 269.24) (xy 212.09 269.24)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "0bed26c6-c597-4b17-a841-d932b3a14186")
+	)
+	(label "ESTOP_CM5"
+		(at 212.09 269.24 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "c8e248b2-6eba-4d69-9c63-abb1b6c62ddd")
+	)
 	(symbol
+		(lib_id "Device:R")
+		(at 200.66 269.24 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "33c8d5e1-170c-4eec-9b6c-734b8c7975c3")
+		(property "Reference" "R311"
+			(at 198.12 264.795 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Value" "10K 1%"
+			(at 198.12 266.7 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 200.66 269.24 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 200.66 269.24 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 200.66 269.24 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "c04920a2-958b-42dd-b07a-85529a41e0fd")
+		)
+		(pin "2"
+			(uuid "676390b0-fccb-4a75-8ae0-be87b5a548a3")
+		)
+		(instances
+			(project "carrier-cm5"
+				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55/00000000-0000-0000-0000-00005cff706a"
+					(reference "R311")
+					(unit 1)
+				)
+			)
+		)
+	)	(symbol
 		(lib_id "Device:R")
 		(at 115.57 246.38 90)
 		(unit 1)

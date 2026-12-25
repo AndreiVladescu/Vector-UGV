@@ -11266,7 +11266,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp yes)
+		(dnp no)
 		(uuid "d8f064b2-7036-4a94-96d7-4af33f13a69d")
 		(property "Reference" "J602"
 			(at 254.635 121.285 0)

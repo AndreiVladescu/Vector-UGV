@@ -1,7 +1,9 @@
 (version 1)
+# Zones are left out of both rules: a pour touches these courtyards, and the rule would then
+# replace its own 0.3 mm clearance everywhere.
 (rule "USB-C pad field"
-	(condition "A.intersectsCourtyard('J204') || B.intersectsCourtyard('J204') || A.intersectsCourtyard('J203') || B.intersectsCourtyard('J203')")
+	(condition "A.Type != 'Zone' && B.Type != 'Zone' && (A.intersectsCourtyard('J204') || B.intersectsCourtyard('J204') || A.intersectsCourtyard('J203') || B.intersectsCourtyard('J203'))")
 	(constraint clearance (min 0.12mm)))
 (rule "NexFET pads"
-	(condition "A.insideCourtyard('Q501') || A.insideCourtyard('Q502')")
+	(condition "A.Type != 'Zone' && B.Type != 'Zone' && (A.insideCourtyard('Q501') || A.insideCourtyard('Q502'))")
 	(constraint clearance (min 0.1mm)))

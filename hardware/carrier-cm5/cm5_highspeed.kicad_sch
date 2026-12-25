@@ -20431,7 +20431,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "carrier-cm5:HD3SS3220_WQFN-30_EP1.2x2.25mm"
+		(property "Footprint" "Package_DFN_QFN:Texas_RNH0030A_WQFN-30-1EP_2.5x4.5mm_P0.4mm_EP1.2x3.2mm"
 			(at 182.88 190.5 0)
 			(hide yes)
 			(show_name no)
@@ -24774,7 +24774,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "carrier-cm5:HD3SS3220_WQFN-30_EP1.2x1.2mm"
+		(property "Footprint" "Package_DFN_QFN:Texas_RNH0030A_WQFN-30-1EP_2.5x4.5mm_P0.4mm_EP1.2x3.2mm"
 			(at 182.88 86.36 0)
 			(hide yes)
 			(show_name no)
