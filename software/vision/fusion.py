@@ -34,9 +34,9 @@ def box_distance(box, img_w, img_h, depth, cam_hfov, cam_vfov, tof_fov, pct=20):
 
 
 def box_point(box, img_w, img_h, cam_hfov, cam_vfov, dist):
-    """(x forward, y left, z up) of the box centre at dist along its ray."""
+    """(x forward, y left, z up) of the box centre, dist straight ahead (the VL53L8CX's distances
+    are already perpendicular, not along the zone's ray)."""
     cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
     tx = (cx - img_w / 2) / (img_w / 2) * math.tan(cam_hfov / 2)
     ty = (cy - img_h / 2) / (img_h / 2) * math.tan(cam_vfov / 2)
-    n = math.sqrt(1 + tx * tx + ty * ty)
-    return dist / n, -tx * dist / n, -ty * dist / n
+    return dist, -tx * dist, -ty * dist

@@ -32,7 +32,8 @@ def test_no_valid_zone():
 
 def test_point_left_of_centre_is_positive_y():
     x, y, z = box_point((100, 460, 140, 500), 1280, 960, HFOV, VFOV, 2.0)
-    assert y > 0 and abs(z) < 0.05 and abs(math.sqrt(x * x + y * y + z * z) - 2.0) < 1e-6
+    assert y > 0 and abs(z) < 0.05 and x == 2.0
+    assert abs(y - 2.0 * math.tan(HFOV / 2) * (640 - 120) / 640) < 1e-9
 
 
 if __name__ == '__main__':

@@ -1,6 +1,6 @@
 // VL53L8CX on the nose board (CM5 I2C through the PCA9306):
 //   nose/tof/points   sensor_msgs/PointCloud2, one point per valid zone, frame nose_tof
-//   nose/tof/depth    sensor_msgs/Image 8x8 32FC1, metres along each zone's ray, NaN = no
+//   nose/tof/depth    sensor_msgs/Image 8x8 32FC1, metres straight ahead of the chip, NaN = no
 //                     target; row 0 at the top, column 0 on the robot's left, looking out
 // It finds the sensor on its own, also one plugged in later, and restarts it after
 // repeated errors. The firmware upload takes about a second at 1 MHz.
@@ -163,12 +163,12 @@ private:
       if (!ok) {
         continue;
       }
-      // ray through the zone centre; x forward, y left, z up
+      // the chip gives the perpendicular distance, not the one along the zone's ray; x forward,
+      // y left, z up
       const double left = (3.5 - col) * step, up = (3.5 - row) * step;
-      const double dx = 1.0, dy = std::tan(left), dz = std::tan(up), norm = std::sqrt(dx * dx + dy * dy + dz * dz);
-      *x = static_cast<float>(m * dx / norm);
-      *y = static_cast<float>(m * dy / norm);
-      *z = static_cast<float>(m * dz / norm);
+      *x = m;
+      *y = static_cast<float>(m * std::tan(left));
+      *z = static_cast<float>(m * std::tan(up));
       ++x, ++y, ++z, ++n;
     }
     mod.resize(n);
