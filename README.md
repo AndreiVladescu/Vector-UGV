@@ -6,7 +6,7 @@ A hexapod that walks somewhere, lies down and keeps watch. It lowers its body to
 
 Built for the [PCBWay 9th Project Design Contest](https://www.pcbway.com/activity/9th-project-design-contest.html).
 
-![The robot from the front](docs/img/robot-hero.png)
+![The robot from the front](docs/img/view-front.png)
 
 | | |
 |---|---|
@@ -23,9 +23,11 @@ Built for the [PCBWay 9th Project Design Contest](https://www.pcbway.com/activit
 
 | Printed parts | Electronics |
 |---|---|
-| ![Printed parts, pulled apart](docs/img/robot-mechanical.png) | ![Boards, battery and lidar above the body](docs/img/robot-electronics.png) |
+| ![Printed parts, pulled apart](docs/img/robot-mechanical.png) | ![Boards, battery and lidar in the body](docs/img/view-electronics.png) |
 | **Wiring** | **Modules** |
-| ![Cables and their ties](docs/img/robot-wiring.png) | ![Pluto+ on the robot, dome camera and HackRF beside it](docs/img/robot-modules.png) |
+| ![Cables and their ties](docs/img/view-wiring.png) | ![Pluto+ on the robot, dome camera and HackRF beside it](docs/img/view-modules.png) |
+
+In the electronics picture the side boards are green, the carrier blue, the power board red, the nose board yellow, the battery orange and the lidar teal.
 
 Four board designs, five boards per robot, KiCad projects in `hardware/`:
 
