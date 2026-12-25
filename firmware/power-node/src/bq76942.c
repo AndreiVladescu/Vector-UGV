@@ -30,6 +30,8 @@ static const struct setting {
     {0x9284, U1, 20},     /* OCD2 40 mV: 40 A */
     {0x9285, U1, 1},      /* OCD2 delay: 9.9 ms */
     {0x9286, U1, 4},      /* SCD 80 mV: 80 A */
+    {0x928D, U2, -200},   /* OCD recovery at -200 mA or more, so after 3 s with the pack off; the default
+                             wants 200 mA of charging and leaves the robot dead until USB-C is plugged in */
     {0x929A, U1, 45},     /* OTC 45 °C */
     {0x929C, U1, 40},     /* OTC recovery */
     {0x92A9, U1, -20},    /* UTD -20 °C: the robot works outdoors in winter */
@@ -211,10 +213,12 @@ bool bq_configure(struct bq76942 *b, bool *changed)
 
     /* POR: the BMS has reset and is on its defaults; only leaving CONFIG_UPDATE clears it */
     int16_t st;
+    uint8_t fets;
     *changed = false;
-    if (!read16(b, BQ_BATTERY_STATUS, &st))
+    if (!read16(b, BQ_BATTERY_STATUS, &st) || !reg_read(b, BQ_FET_STATUS, &fets, 1))
         return false;
-    bool diff[N], any = st & BQ_ST_POR;
+    /* CFGUPDATE: an earlier try got stuck in it, with the FETs off */
+    bool diff[N], any = st & (BQ_ST_POR | BQ_ST_CFGUPDATE);
     for (unsigned i = 0; i < N; i++) {
         int m = matches(b, &all[i]);
         if (m < 0)
@@ -222,9 +226,13 @@ bool bq_configure(struct bq76942 *b, bool *changed)
         diff[i] = !m;
         any |= diff[i];
     }
+    /* New settings after a firmware update on a running robot: CONFIG_UPDATE would cut its power.
+       The BMS forgets everything at the next power-off, and then they go in. */
+    if (any && !(st & (BQ_ST_POR | BQ_ST_CFGUPDATE)) && (fets & BQ_FET_DSG))
+        return fet_control_on(b);
     *changed = any;
     if (any) {
-        if (!bq_command(b, BQ_SET_CFGUPDATE) || !status_bit(b, BQ_ST_CFGUPDATE, true))
+        if ((!(st & BQ_ST_CFGUPDATE) && !bq_command(b, BQ_SET_CFGUPDATE)) || !status_bit(b, BQ_ST_CFGUPDATE, true))
             return false;
         for (unsigned i = 0; i < N; i++) {
             uint8_t d[2];

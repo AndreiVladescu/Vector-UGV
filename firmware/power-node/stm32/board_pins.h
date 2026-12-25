@@ -33,7 +33,9 @@
 
 /* BQ76942 and BQ25798 share I2C1 at 400 kHz (0x08 and 0x6B) */
 #define I2C_PORT GPIOB
-#define I2C_PINS (GPIO_PIN_6 | GPIO_PIN_7)
+#define I2C_SCL_PIN GPIO_PIN_6
+#define I2C_SDA_PIN GPIO_PIN_7
+#define I2C_PINS (I2C_SCL_PIN | I2C_SDA_PIN)
 
 /* Outputs. CM5_OFF drives the 2N7002 on the carrier's 5V_EN (gate pull-down, so a reset or
    the bootloader leaves the CM5 on). ESTOP_N and SHUTDOWN_REQ_N are open drain, active low;

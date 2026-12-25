@@ -77,12 +77,44 @@ static void hal_delay(void *ctx, uint32_t ms)
     HAL_IWDG_Refresh(&hiwdg);
 }
 
-/* a failed transfer can leave the peripheral busy; start it over */
+static void half_clock(void) /* about 10 us */
+{
+    for (volatile int i = 0; i < 60; i++) {
+    }
+}
+
+/* A reset in the middle of a read leaves a chip holding SDA low, waiting for clocks: give it up to nine,
+   then a stop. */
+static void i2c_free(void)
+{
+    GPIO_InitTypeDef g = {.Pin = I2C_PINS, .Mode = GPIO_MODE_OUTPUT_OD, .Speed = GPIO_SPEED_FREQ_LOW};
+    HAL_GPIO_WritePin(I2C_PORT, I2C_PINS, GPIO_PIN_SET);
+    HAL_GPIO_Init(I2C_PORT, &g);
+    for (int i = 0; i < 9 && HAL_GPIO_ReadPin(I2C_PORT, I2C_SDA_PIN) == GPIO_PIN_RESET; i++) {
+        HAL_GPIO_WritePin(I2C_PORT, I2C_SCL_PIN, GPIO_PIN_RESET);
+        half_clock();
+        HAL_GPIO_WritePin(I2C_PORT, I2C_SCL_PIN, GPIO_PIN_SET);
+        half_clock();
+    }
+    HAL_GPIO_WritePin(I2C_PORT, I2C_SDA_PIN, GPIO_PIN_RESET);
+    half_clock();
+    HAL_GPIO_WritePin(I2C_PORT, I2C_SDA_PIN, GPIO_PIN_SET);
+    half_clock();
+    g.Mode = GPIO_MODE_AF_OD;
+    g.Speed = GPIO_SPEED_FREQ_HIGH;
+    g.Alternate = GPIO_AF6_I2C1;
+    HAL_GPIO_Init(I2C_PORT, &g);
+}
+
+/* a failed transfer can leave the peripheral busy or the bus stuck; start both over */
 static bool i2c_done(HAL_StatusTypeDef st)
 {
     if (st == HAL_OK)
         return true;
-    if (HAL_I2C_DeInit(&hi2c) != HAL_OK || HAL_I2C_Init(&hi2c) != HAL_OK)
+    if (HAL_I2C_DeInit(&hi2c) != HAL_OK)
+        mcu_fail();
+    i2c_free();
+    if (HAL_I2C_Init(&hi2c) != HAL_OK)
         mcu_fail();
     return false;
 }
@@ -208,9 +240,10 @@ static void can_poll(void)
     }
 }
 
-/* the power state in the top 16 bytes of RAM, next to the bootloader's words: an MCU reset
+/* the power state and the charge in the top 16 bytes of RAM, next to the bootloader's words: an MCU reset
    while charging must not turn the robot on (DSG is on then too) */
 #define KEPT_STATE (*(volatile uint32_t *)0x200077F8u)
+#define KEPT_SOC (*(volatile uint32_t *)0x200077FCu) /* 0.01 %, inverted in the top half */
 #define KEPT_TAG 0x5057u
 
 static int kept_state(void)
@@ -221,9 +254,21 @@ static int kept_state(void)
     return (int)(v & 0xff);
 }
 
-static void keep_state(enum power_state s)
+static float kept_soc(void)
 {
-    KEPT_STATE = (uint32_t)KEPT_TAG << 16 | (uint32_t)(~s & 0xff) << 8 | s;
+    uint32_t v = KEPT_SOC;
+    if (kept_state() < 0 || v >> 16 != (~v & 0xffff) || (v & 0xffff) > 10000)
+        return -1;
+    return (float)(v & 0xffff) / 100;
+}
+
+static void keep_state(void)
+{
+    uint32_t s = (uint32_t)power_kept_state(&power);
+    float soc = power_kept_soc(&power);
+    uint32_t c = soc < 0 ? 0xffff : (uint32_t)(soc * 100 + 0.5f);
+    KEPT_STATE = (uint32_t)KEPT_TAG << 16 | (~s & 0xff) << 8 | s;
+    KEPT_SOC = (~c & 0xffff) << 16 | c;
 }
 
 int main(void)
@@ -236,7 +281,7 @@ int main(void)
     watchdog();
 
     power_init(&power, &hal, CELL_MASK, BMS_CRC, (const struct power_config *)CONFIG_ADDR,
-               (const struct power_config *)(CONFIG_ADDR + FLASH_PAGE_SIZE), kept_state());
+               (const struct power_config *)(CONFIG_ADDR + FLASH_PAGE_SIZE), kept_state(), kept_soc());
 
     uint32_t last = HAL_GetTick();
     for (;;) {
@@ -248,7 +293,7 @@ int main(void)
         if (t != last) {
             last = t;
             power_tick(&power);
-            keep_state(power.state);
+            keep_state();
             HAL_IWDG_Refresh(&hiwdg);
         }
     }

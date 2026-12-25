@@ -25,9 +25,10 @@ struct bq76942_sim {
     uint16_t vc_mv[10];  /* per VC input; unused ones 0 */
     int16_t current_ma;  /* positive = charging */
     int16_t ts1_c, ts3_c, int_c; /* ts1_c -40: nothing on J-NTC, an open thermistor reads as deep cold */
-    bool ld_high;        /* something (a charger) keeps LD up: SHUTDOWN waits */
+    bool ld_high;        /* something (a charger) keeps LD up: SHUTDOWN waits, FETs off and no I2C */
     double accum_mah;
     uint32_t accum_ms;
+    uint32_t over_ms, under_ms; /* above OCD1, and below the recovery threshold again */
     uint8_t safety_a, safety_b, safety_c;
 
     int cfgupdates, mem_writes, rejected_writes, crc_errors, nacks;

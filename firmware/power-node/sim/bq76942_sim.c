@@ -44,6 +44,8 @@ void bq76942_sim_init(struct bq76942_sim *s, bool crc)
     *mem(s, 0x9283) = 1;
     *mem(s, 0x9284) = 3;
     *mem(s, 0x9285) = 7;
+    set16(s, 0x928D, 200);
+    *mem(s, 0x92AF) = 3;
     *mem(s, 0x929A) = 55;
     *mem(s, 0x929C) = 50;
     set16(s, 0x923F, 0);
@@ -62,10 +64,10 @@ static uint8_t crc8(uint8_t crc, const uint8_t *p, int n) { return bq_crc8(crc, 
 
 uint8_t bq76942_sim_fets(const struct bq76942_sim *s)
 {
-    if (!s->awake || s->cfgupdate || !s->fet_en || !s->host_fets)
+    if (!s->awake || s->shutdown || s->cfgupdate || !s->fet_en || !s->host_fets)
         return 0;
     uint8_t f = BQ_FET_CHG | BQ_FET_DSG;
-    if (s->safety_a & 0x04) /* CUV */
+    if (s->safety_a & (0x04 | 0x20 | 0x80)) /* CUV, OCD1, SCD */
         f &= ~BQ_FET_DSG;
     return f;
 }
@@ -137,7 +139,7 @@ static void commit(struct bq76942_sim *s, uint8_t sum, uint8_t len)
 
 bool bq76942_sim_write(struct bq76942_sim *s, const uint8_t *d, int n)
 {
-    if (!s->awake || s->fail_next > 0) {
+    if (!s->awake || s->shutdown || s->fail_next > 0) {
         if (s->fail_next > 0)
             s->fail_next--;
         s->nacks++;
@@ -211,7 +213,7 @@ static void direct(struct bq76942_sim *s, uint8_t *regs)
 
 bool bq76942_sim_read(struct bq76942_sim *s, uint8_t reg, uint8_t *out, int n)
 {
-    if (!s->awake || s->fail_next > 0) {
+    if (!s->awake || s->shutdown || s->fail_next > 0) {
         if (s->fail_next > 0)
             s->fail_next--;
         s->nacks++;
@@ -263,11 +265,27 @@ void bq76942_sim_step(struct bq76942_sim *s, uint32_t ms)
 {
     if (!s->awake)
         return;
+    if (s->shutdown) {
+        s->awake = s->ld_high;
+        return;
+    }
     uint8_t fets = bq76942_sim_fets(s);
     bool flows = s->current_ma > 0 ? (fets & BQ_FET_CHG) : (fets & BQ_FET_DSG);
     if (flows) {
         s->accum_mah += s->current_ma * (double)ms / 3600000.0;
         s->accum_ms += ms;
+    }
+    /* OCD1: 2 mV steps over 1 mOhm; recovers once the current is back above the threshold */
+    int32_t ma = flows ? s->current_ma : 0;
+    s->over_ms = ma < -2000 * (int32_t)*mem(s, 0x9282) ? s->over_ms + ms : 0;
+    if ((*mem(s, 0x9261) & 0x20) && s->over_ms >= 99)
+        s->safety_a |= 0x20;
+    if (s->safety_a & 0x20) {
+        s->under_ms = ma >= (int16_t)bq76942_sim_mem16(s, 0x928D) ? s->under_ms + ms : 0;
+        if (s->under_ms >= *mem(s, 0x92AF) * 1000u) {
+            s->safety_a &= ~0x20;
+            s->under_ms = 0;
+        }
     }
     /* CUV when enabled: threshold in 50.6 mV steps */
     if (*mem(s, 0x9261) & 0x04) {

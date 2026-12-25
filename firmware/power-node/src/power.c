@@ -70,7 +70,8 @@ static struct charge_settings charge_settings(struct power *p)
 /* write over the older slot; the other keeps the last good copy if power drops now */
 static bool save(struct power *p)
 {
-    p->cfg.soc = p->gauge.soc;
+    if (p->gauge.started) /* not before the first BMS reading, or an empty pack goes to flash */
+        p->cfg.soc = p->gauge.soc;
     p->cfg.seq++;
     config_seal(&p->cfg);
     bool ok = p->hal->save(p->hal->ctx, p->cfg.seq & 1, &p->cfg, sizeof(p->cfg));
@@ -141,7 +142,9 @@ static void boot_step(struct power *p)
     uint32_t sum = 0;
     for (int i = 0; i < BQ_CELLS; i++)
         sum += p->bat.cell_mv[i];
-    gauge_start(&p->gauge, p->cfg.capacity_mah, p->cfg.soc, (uint16_t)(sum / BQ_CELLS));
+    gauge_start(&p->gauge, p->cfg.capacity_mah, p->cfg.soc, (uint16_t)(sum / BQ_CELLS),
+                p->resume_soc);
+    p->resume_soc = -1;
 
     /* an MCU reset while running finds the BMS configured and the pack on: carry on, in the
        state it was in (charging has DSG on too, and must not turn the robot on) */
@@ -150,7 +153,7 @@ static void boot_step(struct power *p)
     p->resume = -1;
     bool button = in(p, IN_BUTTON);
     if (button)
-        p->long_done = true; /* the press that woke us isn't a shutdown request */
+        p->pressed = p->long_done = true; /* the press that woke us isn't a shutdown request */
     if (running && !button && resume == POWER_CHARGE)
         enter(p, POWER_CHARGE);
     else if (running && resume == POWER_HALTING)
@@ -216,8 +219,12 @@ static void poll_charger(struct power *p)
     float q;
     if (bq_passed_charge(&p->bms, &q))
         gauge_update(&p->gauge, q);
-    if (p->ch_ok && p->ch.chg_stat == CHG_DONE)
-        gauge_set(&p->gauge, 100);
+    /* done means full only if the pack itself is there: with CHG off the charger is done at once, and a
+       storage voltage isn't 100 % */
+    uint16_t full = p->cfg.charge_mv / BQ_CELLS;
+    if (p->ch_ok && p->ch.chg_stat == CHG_DONE && p->bat_ok && (p->bat.fets & BQ_FET_CHG) &&
+        cell_max(&p->bat) + 100 >= full)
+        gauge_set(&p->gauge, full >= 4100 ? 100 : gauge_ocv_soc(full));
 }
 
 static void send_state(struct power *p)
@@ -253,10 +260,13 @@ static void send_slow(struct power *p)
     p->hal->send(p->hal->ctx, &f);
 }
 
-static void on_press(struct power *p)
+/* true if the press did something: the same press held on isn't a shutdown request then */
+static bool on_press(struct power *p)
 {
-    if (p->state == POWER_CHARGE || p->state == POWER_OFF)
-        enter(p, POWER_ON);
+    if (p->state != POWER_CHARGE && p->state != POWER_OFF)
+        return false;
+    enter(p, POWER_ON);
+    return true;
 }
 
 static void on_long_press(struct power *p)
@@ -273,13 +283,13 @@ static void button(struct power *p)
 {
     uint32_t t = now(p);
     bool b = in(p, IN_BUTTON);
-    if (b && !p->pressed) {
-        p->pressed = true;
+    if (b == p->pressed) {
+        p->edge_t = t;
+    } else if (t - p->edge_t >= DEBOUNCE_MS) {
+        p->pressed = b;
         p->press_t = t;
-        p->long_done = false;
-        on_press(p);
-    } else if (!b && p->pressed) {
-        p->pressed = false;
+        if (b)
+            p->long_done = on_press(p);
     }
     if (b && !p->long_done && t - p->press_t >= LONG_PRESS_MS) {
         p->long_done = true;
@@ -289,6 +299,7 @@ static void button(struct power *p)
 
 static void after_halt(struct power *p)
 {
+    poll_charger(p); /* the last look may be a second old */
     enter(p, charger_in(p) ? POWER_CHARGE : POWER_OFF);
 }
 
@@ -306,9 +317,28 @@ static void keep_fets(struct power *p, uint32_t t)
     }
 }
 
+/* a short somewhere: don't close the pack onto it every 3 s for ever */
+static bool keeps_tripping(struct power *p, uint32_t t)
+{
+    bool tripped = p->bat_ok && (p->bat.safety_a & (BQ_SA_OCD1 | BQ_SA_OCD2 | BQ_SA_SCD));
+    if (tripped && !p->tripped) {
+        if (t - p->trip_t >= TRIPS_MS)
+            p->trips = 0;
+        if (!p->trips++)
+            p->trip_t = t;
+    }
+    p->tripped = tripped;
+    return p->trips >= TRIPS_MAX;
+}
+
 static void state_step(struct power *p)
 {
     uint32_t t = now(p);
+    if (p->state != POWER_OFF && p->state != POWER_FAULT && keeps_tripping(p, t)) {
+        p->trips = 0;
+        enter(p, POWER_OFF);
+        return;
+    }
     switch (p->state) {
     case POWER_ON: {
         /* ROS's e-stop (the SYNC flag) pulls ESTOP_N, which holds every servo buck off in
@@ -348,7 +378,13 @@ static void state_step(struct power *p)
             enter(p, POWER_CHARGE);
         } else if (!in(p, IN_BUTTON) && (!p->off_t || t - p->off_t >= OFF_RETRY_MS)) {
             p->off_t = t ? t : 1;
-            bq_shutdown(&p->bms);
+            /* with a charger in, the BMS would stop in between: FETs off and deaf until it's
+               pulled and plugged in again */
+            poll_charger(p);
+            if (charger_in(p))
+                enter(p, POWER_CHARGE);
+            else
+                bq_shutdown(&p->bms);
         }
         break;
     case POWER_FAULT:
@@ -374,11 +410,12 @@ static void led(struct power *p, uint32_t t)
 }
 
 void power_init(struct power *p, const struct power_hal *hal, uint16_t cell_mask, bool bms_crc,
-                const struct power_config *slot0, const struct power_config *slot1, int resume)
+                const struct power_config *slot0, const struct power_config *slot1, int resume, float soc)
 {
     memset(p, 0, sizeof(*p));
     p->hal = hal;
     p->resume = resume;
+    p->resume_soc = soc;
     const struct power_config *c = config_newest(slot0, slot1);
     if (c) {
         p->cfg = *c;
@@ -387,7 +424,7 @@ void power_init(struct power *p, const struct power_hal *hal, uint16_t cell_mask
         p->faults |= PWR_FAULT_CONFIG;
     }
     p->bms = (struct bq76942){.hal = hal, .crc = bms_crc, .cell_mask = cell_mask, .cell_ntc = p->cfg.cell_ntc};
-    p->chg = (struct bq25798){.hal = hal};
+    p->chg = (struct bq25798){.hal = hal, .set = charge_settings(p)}; /* polled in FAULT too, before boot is through */
     for (int i = 0; i < OUTPUTS; i++)
         out(p, (enum pwr_out)i, false);
     uint32_t t = now(p);
@@ -395,6 +432,14 @@ void power_init(struct power *p, const struct power_hal *hal, uint16_t cell_mask
     enter(p, POWER_BOOT);
     p->entered = t - BOOT_RETRY_MS; /* first try straight away */
 }
+
+/* while booting, what it's about to resume: another reset now mustn't forget it */
+int power_kept_state(const struct power *p)
+{
+    return p->state == POWER_BOOT && p->resume >= 0 ? p->resume : (int)p->state;
+}
+
+float power_kept_soc(const struct power *p) { return p->gauge.started ? p->gauge.soc : p->resume_soc; }
 
 void power_tick(struct power *p)
 {

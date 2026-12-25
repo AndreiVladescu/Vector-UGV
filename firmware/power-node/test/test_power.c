@@ -98,6 +98,18 @@ static void press(uint32_t ms)
     power_sim_run(&sim, 20);
 }
 
+/* off and on again with the button: the BMS forgets its settings, the flash stays */
+static void power_cycle(void)
+{
+    bq76942_sim_init(&sim.bms, sim.bms.crc);
+    sim.kept = -1;
+    sim.kept_soc = -1;
+    sim.button = true;
+    power_sim_boot(&sim);
+    power_sim_run(&sim, 100);
+    sim.button = false;
+}
+
 static void test_button_wake(bool crc)
 {
     printf("button wake%s\n", crc ? " (CRC)" : "");
@@ -273,6 +285,7 @@ static void test_charger_wake(void)
     CHECK_NEAR(sim.p.gauge.soc - soc, 3000.0 / 60 * 100 / 8000, 0.05);
 
     /* done: 100 % */
+    bq76942_sim_cells(&sim.bms, 4150);
     sim.chg.done = true;
     power_sim_run(&sim, 1100);
     CHECK_NEAR(sim.p.gauge.soc, 100, 0.01);
@@ -536,11 +549,11 @@ static void test_gauge(void)
     CHECK_NEAR(gauge_ocv_soc(4250), 100, 0);
 
     struct gauge g;
-    gauge_start(&g, 8000, -1, 3800);
+    gauge_start(&g, 8000, -1, 3800, -1);
     CHECK_NEAR(g.soc, 58, 0.01);
-    gauge_start(&g, 8000, 50, 3800); /* saved value close enough: trusted */
+    gauge_start(&g, 8000, 50, 3800, -1); /* saved value close enough: trusted */
     CHECK_NEAR(g.soc, 50, 0.01);
-    gauge_start(&g, 8000, 90, 3800); /* charged elsewhere: the voltage wins */
+    gauge_start(&g, 8000, 90, 3800, -1); /* charged elsewhere: the voltage wins */
     CHECK_NEAR(g.soc, 58, 0.01);
     gauge_update(&g, 1000);
     CHECK_NEAR(g.soc, 58, 0.01); /* first reading is the reference */
@@ -640,8 +653,13 @@ static void test_cell_ntc(void)
     config(OP_WRITE, PKEY_CELL_NTC, 1, 1);
     config(OP_SAVE, 0, 0, 2);
     CHECK(reply(2, ST_OK, NULL));
+    int cfgupdates = sim.bms.cfgupdates;
+    power_sim_boot(&sim); /* an MCU reset alone doesn't put it in: that would cut the robot's power */
+    power_sim_run(&sim, 300);
+    CHECK(sim.bms.cfgupdates == cfgupdates && sim.p.state == POWER_ON);
+    CHECK(bq76942_sim_fets(&sim.bms) & BQ_FET_DSG);
+    power_cycle();
     sim.bms.ts1_c = 52;
-    power_sim_boot(&sim);
     power_sim_run(&sim, 300);
     CHECK(sim.bms.mem[0x92FD - BQS_MEM_BASE] == 0x07);
     CHECK(sim.bms.mem[0x9303 - BQS_MEM_BASE] == 0x01);
@@ -649,8 +667,200 @@ static void test_cell_ntc(void)
     CHECK(sim.p.faults & PWR_FAULT_HOT);
 }
 
+static void test_overcurrent(void)
+{
+    printf("overcurrent\n");
+    start(false, true, false);
+    sim.button = false;
+    power_sim_run(&sim, 500);
+    sim.bms.current_ma = -31000;
+    power_sim_run(&sim, 150);
+    CHECK(sim.bms.safety_a & 0x20);
+    CHECK(!(bq76942_sim_fets(&sim.bms) & BQ_FET_DSG));
+    sim.bms.current_ma = -1000; /* whatever it was is gone: back by itself, no charger needed */
+    power_sim_run(&sim, 3500);
+    CHECK(!sim.bms.safety_a);
+    CHECK(bq76942_sim_fets(&sim.bms) & BQ_FET_DSG);
+    CHECK(sim.p.state == POWER_ON);
+
+    /* a short that stays: a few tries, then off */
+    power_sim_run(&sim, 60000);
+    sim.bms.current_ma = -31000;
+    int trips = 0;
+    bool was = false;
+    for (int i = 0; i < 30000 && sim.bms.awake; i++) {
+        power_sim_run(&sim, 1);
+        bool now = sim.bms.safety_a & 0x20;
+        trips += now && !was;
+        was = now;
+    }
+    CHECK(trips == TRIPS_MAX);
+    CHECK(!sim.bms.awake);
+}
+
+static void test_new_settings_wait(void)
+{
+    printf("firmware update with other BMS settings on a running robot\n");
+    start(false, true, false);
+    sim.button = false;
+    power_sim_run(&sim, 500);
+    sim.bms.mem[0x9282 - BQS_MEM_BASE] = 10; /* what the old firmware had there */
+    int cfgupdates = sim.bms.cfgupdates;
+    power_sim_boot(&sim);
+    bool dropped = false;
+    for (int i = 0; i < 1000; i++) {
+        power_sim_run(&sim, 1);
+        dropped |= !(bq76942_sim_fets(&sim.bms) & BQ_FET_DSG);
+    }
+    CHECK(!dropped && sim.bms.cfgupdates == cfgupdates && sim.p.state == POWER_ON);
+    power_cycle();
+    CHECK(sim.bms.mem[0x9282 - BQS_MEM_BASE] == 15);
+
+    /* an EXIT_CFGUPDATE that got lost: the next try gets out of it */
+    start(false, true, false);
+    sim.button = false;
+    power_sim_run(&sim, 500);
+    sim.bms.cfgupdate = true;
+    sim.bms.por = false;
+    power_sim_boot(&sim);
+    power_sim_run(&sim, 1000);
+    CHECK(!sim.bms.cfgupdate);
+}
+
+static void test_soc_survives_mcu_reset(void)
+{
+    printf("charge across an MCU reset\n");
+    start(false, true, false);
+    sim.button = false;
+    power_sim_run(&sim, 2000);
+    config(OP_WRITE, PKEY_SOC, 450, 1);
+    sim.bms.current_ma = -8000;
+    bq76942_sim_cells(&sim.bms, 3500); /* sagging: 12 % by the resting curve */
+    power_sim_run(&sim, 1000);
+    power_sim_boot(&sim);
+    power_sim_run(&sim, 1); /* and once more before the first BMS reading */
+    power_sim_boot(&sim);
+    power_sim_run(&sim, 2000);
+    CHECK_NEAR(sim.p.gauge.soc, 45, 0.5);
+    CHECK(sim.p.state == POWER_ON);
+
+    printf("two resets in a row while charging\n");
+    start(false, false, true);
+    power_sim_run(&sim, 500);
+    sim.bms.fail_next = 5; /* the first boot doesn't get through before the second reset */
+    power_sim_boot(&sim);
+    power_sim_run(&sim, 1);
+    CHECK(sim.p.state == POWER_BOOT);
+    power_sim_boot(&sim);
+    power_sim_run(&sim, 2000);
+    CHECK(sim.p.state == POWER_CHARGE);
+
+    printf("switched off before the first BMS reading\n");
+    start(false, true, false);
+    sim.button = false;
+    power_sim_run(&sim, 500);
+    config(OP_WRITE, PKEY_SOC, 700, 1);
+    config(OP_SAVE, 0, 0, 2);
+    sim.kept = -1;
+    sim.kept_soc = -1;
+    sim.bms.fail_next = 1000000;
+    power_sim_boot(&sim);
+    power_sim_run(&sim, 2500);
+    CHECK(sim.p.state == POWER_FAULT);
+    config(OP_SAVE, 0, 0, 3);
+    const struct power_config *c = config_newest(&sim.flash[0], &sim.flash[1]);
+    CHECK_NEAR(c->soc, 70, 0.1);
+    CHECK(bq25798_sim_reg16(&sim.chg, CHG_VREG) == 1660); /* the charger kept its settings all along */
+}
+
+static void test_charge_done(void)
+{
+    printf("charge done\n");
+    /* CHG held off (cold cells, say): the charger has nothing to do, the pack isn't full */
+    start(false, false, true);
+    power_sim_run(&sim, 1500);
+    float soc = sim.p.gauge.soc;
+    sim.chg.done = true;
+    power_sim_run(&sim, 1100); /* cells at 3.8 V */
+    CHECK_NEAR(sim.p.gauge.soc, soc, 0.1);
+
+    /* storage charge to 3.8 V per cell */
+    start(false, false, true);
+    config(OP_WRITE, PKEY_CHARGE_MV, 15200, 1);
+    config(OP_WRITE, PKEY_SOC, 400, 2);
+    sim.chg.done = true;
+    power_sim_run(&sim, 1100);
+    CHECK_NEAR(sim.p.gauge.soc, 58, 0.1);
+}
+
+static void test_input_limit(void)
+{
+    printf("input limit after a plug-in\n");
+    start(false, true, false);
+    sim.button = false;
+    power_sim_run(&sim, 1000);
+    config(OP_WRITE, PKEY_INPUT_MA, 2500, 1);
+    sim.chg.vbus = true;
+    power_sim_run(&sim, 10);
+    CHECK(bq25798_sim_reg16(&sim.chg, CHG_IINDPM) == 250); /* no D+/D- detection */
+    sim.chg.regs[CHG_IINDPM + 1] = 50;                     /* whatever changed it */
+    power_sim_run(&sim, 1100);
+    CHECK(bq25798_sim_reg16(&sim.chg, CHG_IINDPM) == 250);
+}
+
+static void test_plugged_in_while_halting(void)
+{
+    printf("USB-C plugged in just before the power goes\n");
+    int tried = 0;
+    for (uint32_t at = 0;; at += at < 900 ? 100 : 1) {
+        start(false, true, false);
+        sim.button = false;
+        power_sim_run(&sim, 3000);
+        sim.halted = true;
+        power_sim_run(&sim, at);
+        if (!sim.bms.awake)
+            break; /* off already: plugging in is a fresh start then */
+        sim.chg.vbus = true;
+        power_sim_run(&sim, 3000);
+        CHECK(sim.p.state == POWER_CHARGE);
+        CHECK(!sim.bms.shutdown);
+        CHECK(bq76942_sim_fets(&sim.bms) & BQ_FET_CHG);
+        tried++;
+    }
+    CHECK(tried > 50);
+}
+
+static void test_button_hold_and_bounce(void)
+{
+    printf("button held on while charging, and bounce\n");
+    start(false, false, true);
+    power_sim_run(&sim, 500);
+    press(2500); /* one press: on, and it stays on */
+    CHECK(sim.p.state == POWER_ON);
+    power_sim_run(&sim, 500);
+    press(2100);
+    CHECK(sim.p.state == POWER_HALTING);
+
+    start(false, false, true);
+    power_sim_run(&sim, 500);
+    for (int i = 0; i < 20; i++) { /* spikes on the wire */
+        sim.button = true;
+        power_sim_run(&sim, 3);
+        sim.button = false;
+        power_sim_run(&sim, 50);
+    }
+    CHECK(sim.p.state == POWER_CHARGE);
+}
+
 int main(void)
 {
+    test_overcurrent();
+    test_new_settings_wait();
+    test_soc_survives_mcu_reset();
+    test_charge_done();
+    test_input_limit();
+    test_plugged_in_while_halting();
+    test_button_hold_and_bounce();
     test_frames();
     test_gauge();
     test_button_wake(false);

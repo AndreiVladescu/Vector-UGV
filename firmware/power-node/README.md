@@ -10,16 +10,16 @@ STM32C092 on the power board, CAN node 7. It sets up the BQ7694202 and the BQ257
 | charge | CM5 off; the side boards get VBAT but their servo bucks stay off | button press → on; no USB-C for 5 s → off |
 | on | on | long press (2 s), key 40, low battery (a cell under 3.3 V or SoC under 2 % for 10 s) → halting; CM5 halted on its own → off / charge |
 | halting | on, SHUTDOWN_REQ_N low | HALTED for 1 s, 30 s timeout, or a second long press → off / charge |
-| off | FETs open, SoC saved | sends SHUTDOWN once the button is released (TS2 low would wake it straight back up); USB-C keeps the BMS awake → charge |
+| off | FETs open, SoC saved | sends SHUTDOWN once the button is released (TS2 low would wake it straight back up); with USB-C in it goes to charge instead, since the BMS can't shut down then |
 | fault | CM5 off | retries the BMS every 5 s |
 
-An MCU reset (watchdog, CAN update) finds the BMS configured and the FETs closed and carries on without touching them; the CM5's 5V_EN is pulled on in hardware, so the CM5 doesn't notice. The state is kept in a RAM word that survives the reset, so charging or halting carries on as such instead of turning the robot on. A settings read that fails at boot is retried, never taken as a changed setting (CONFIG_UPDATE would open the FETs). A BMS that reset itself (POR in Battery Status) is set up again, and an ALL_FETS_ON that didn't take is sent again every second unless a protection has tripped.
+An MCU reset (watchdog, CAN update) finds the BMS configured and the FETs closed and carries on without touching them; the CM5's 5V_EN is pulled on in hardware, so the CM5 doesn't notice. The state and the SoC are kept in RAM words that survive the reset, so charging or halting carries on as such instead of turning the robot on, and the SoC isn't guessed from cells under load. A settings read that fails at boot is retried, never taken as a changed setting (CONFIG_UPDATE would open the FETs). Settings that did change, after a firmware update, wait for the next power-off for the same reason. A BMS that reset itself (POR in Battery Status) is set up again, and an ALL_FETS_ON that didn't take is sent again every second unless a protection has tripped.
 
-BMS protections: CUV 2.78 V, COV 4.25 V, OCC 8 A, OCD1 30 A for 99 ms, OCD2 40 A for 9.9 ms, SCD 80 A (1 mΩ shunt), no charging above 45 °C, no discharge below -20 °C.
+BMS protections: CUV 2.78 V, COV 4.25 V, OCC 8 A, OCD1 30 A for 99 ms, OCD2 40 A for 9.9 ms, SCD 80 A (1 mΩ shunt), no charging above 45 °C, no discharge below -20 °C. After an overcurrent trip the BMS closes the pack again 3 s later; three trips in a minute and the MCU switches off.
 
 E-stop: while ROS sets the e-stop flag in SYNC (on and halting), the MCU pulls ESTOP_N low, and a diode on every leg cell holds its servo buck off. A stale SYNC lets go: the legs crouch and power down on their own then.
 
-The gauge starts from the resting cell voltage (or the SoC saved at power-off if the two agree within 15 %), then follows the BMS coulomb counter; "charge done" from the BQ25798 sets 100 %. Capacity is key 32 (default 8000 mAh). The charger is fed every second: if its 40 s watchdog runs out it falls back to the PROG defaults (4S, 1 A), and the next poll writes the settings back.
+The gauge starts from the resting cell voltage (or the SoC saved at power-off if the two agree within 15 %), then follows the BMS coulomb counter; "charge done" from the BQ25798 sets 100 % when the cells are within 100 mV of the charge voltage and CHG is on (or the resting-curve value, for a storage voltage under 4.1 V per cell). Capacity is key 32 (default 8000 mAh). The charger is fed every second: if its 40 s watchdog runs out it falls back to the PROG defaults (4S, 1 A), and the next poll writes the settings back. D+/D- detection is off, it would replace the input current limit (key 35) at every plug-in.
 
 Cell temperature: with a thermistor on J-NTC (DIY pack) set key 37 to 1 and save; it applies at the next power-up, since reconfiguring the BMS opens the FETs. The default, 0, leaves TS1 unused and lets the BMS die temperature stand in: a drone pack has no thermistor, and an open TS1 reads as deep cold and trips the undertemperature protection.
 
@@ -31,7 +31,7 @@ Cell temperature: with a thermistor on J-NTC (DIY pack) set key 37 to 1 and save
 - Thermistors (10k, 18k pull-up model): TS1 to J-NTC, TS3 at the FETs. TS2 is for the wake button and the USB-C wake FET only. HDQ unused.
 - BQ25798, single input: VAC1 and VAC2 tied to VBUS, ACDRV1/2 to GND. No NTC: TS gets a divider from REGN that reads as 25 °C, and the firmware sets TS_IGNORE. VAC_OVP stays at 26 V: the other steps are 18, 12 and 7 V.
 - The carrier's 5 V buck EN is pulled up there; the 2N7002 on PB0 (100k gate pull-down) pulls it low.
-- HALTED (J-SYSCTL pin 6) needs a 100k pull-down: the CM5 pin floats until Linux halts.
+- HALTED (J-SYSCTL pin 3) needs a 100k pull-down: the CM5 pin floats until Linux halts.
 
 ## Pins (LQFP32)
 
@@ -39,12 +39,12 @@ Cell temperature: with a thermistor on J-NTC (DIY pack) set key 37 to 1 and save
 |---|---|---|
 | PA11, PA12 | FDCAN1 | TCAN332 |
 | PB6, PB7 | I2C1 | BQ7694202 (0x08) and BQ25798 (0x6B), 400 kHz, 2.2k pull-ups to 3V3 |
-| PB0 | CM5_OFF | 2N7002 on the carrier's 5V_EN (J-SYSCTL pin 7) |
+| PB0 | CM5_OFF | 2N7002 on the carrier's 5V_EN (J-SYSCTL pin 5) |
 | PA8 | ESTOP_N, open drain | through 100 Ω to J-SYSCTL pin 4 (the carrier passes it on to both J-CAN); read back on the same pin |
-| PA9 | SHUTDOWN_REQ_N, open drain | J-SYSCTL pin 5 |
+| PA9 | SHUTDOWN_REQ_N, open drain | J-SYSCTL pin 2 |
 | PA0 | BUTTON, pull-up | on the button; the button wakes TS2 through a BAT54J, so the USB-C wake FET never reads as a press |
-| PA1 | HALTED | J-SYSCTL pin 6 |
-| PA6 | 5V_PG | J-SYSCTL pin 8, the carrier buck's PG |
+| PA1 | HALTED | J-SYSCTL pin 3 |
+| PA6 | 5V_PG | J-SYSCTL pin 6, the carrier buck's PG |
 | PB1 | BMS_ALERT | wired, not used yet |
 | PB2 | CHG_INT | wired, not used yet |
 | PA15 | LED | |

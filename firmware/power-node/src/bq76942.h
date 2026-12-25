@@ -29,6 +29,8 @@ enum {
 
 /* Battery Status bits */
 enum { BQ_ST_CFGUPDATE = 1 << 0, BQ_ST_POR = 1 << 3, BQ_ST_SS = 1 << 11, BQ_ST_SD_CMD = 1 << 13 };
+/* Safety Status A: the pack was cut for too much current */
+enum { BQ_SA_OCD1 = 1 << 5, BQ_SA_OCD2 = 1 << 6, BQ_SA_SCD = 1 << 7 };
 /* FET Status bits */
 enum { BQ_FET_CHG = 1 << 0, BQ_FET_PCHG = 1 << 1, BQ_FET_DSG = 1 << 2, BQ_FET_PDSG = 1 << 3 };
 
@@ -49,9 +51,9 @@ struct bq_reading {
     uint8_t safety_a, safety_b, safety_c, fets;
 };
 
-/* true when every setting already matches: nothing is written and the FETs stay as they
-   are (an MCU reset must not glitch the pack). Otherwise CONFIG_UPDATE (which opens the
-   FETs), write, verify. */
+/* true when every setting already matches, or the pack is on: nothing is written and the FETs
+   stay as they are (an MCU reset must not glitch the pack). Otherwise CONFIG_UPDATE (which
+   opens the FETs), write, verify. */
 bool bq_configure(struct bq76942 *b, bool *changed);
 bool bq_read(struct bq76942 *b, struct bq_reading *r);
 /* charge passed through the sense resistor since the last RESET_PASSQ, mAh */

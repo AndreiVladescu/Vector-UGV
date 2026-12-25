@@ -18,12 +18,13 @@ float gauge_ocv_soc(uint16_t mv)
     return 100;
 }
 
-void gauge_start(struct gauge *g, float capacity_mah, float saved, uint16_t rest_cell_mv)
+void gauge_start(struct gauge *g, float capacity_mah, float saved, uint16_t rest_cell_mv, float kept)
 {
     float est = gauge_ocv_soc(rest_cell_mv);
     g->capacity_mah = capacity_mah;
-    g->soc = saved >= 0 && saved - est < 15 && est - saved < 15 ? saved : est;
+    g->soc = kept >= 0 ? kept : saved >= 0 && saved - est < 15 && est - saved < 15 ? saved : est;
     g->have_q = false;
+    g->started = true;
 }
 
 void gauge_update(struct gauge *g, float passed_mah)
