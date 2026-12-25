@@ -24,6 +24,7 @@
 - Export the hull and the legs from Fusion (STEP, STL) into `mechanical/`; only the parts around them are there.
 - Body prints: PETG, 2 mm walls, about 1 mm only where nothing loads them. M3 bites into 3.1 mm holes in light parts, captive nuts take the loaded joints. Try a block with 3.0 and 3.1 mm holes first.
 - Battery case: watch the pack's temperature during the first charges, it sits over the charger. 0.5 mm to a fixed servo flange, so check that the print doesn't rub.
+- Carrier, before ordering: open the drawing of the CM5 connector (10164227-1004A1RLF, amphenol-cs.com) and compare its pads with the board: 0.2 × 0.7 mm, 1.19 to 1.89 mm from the centre line. Print the board 1:1 and lay USB201, the microSD slot and the buzzer on it.
 - Carrier, before ordering: J602 (J-LIDAR) and J605 (J-LIDARMOT) are about 0.15 mm from the edge of the CM5 cooler (56 × 41 × 12.7 mm) in the 3D model. Move them, or check with a real cooler that the plugs go in.
 - Weight: about 3.4 kg estimated. Rerun `gait_report --mass` once it's weighed; sideways tripod walking is the worst case.
 - Order the cables and loose parts (`hardware/README.md`); the XT60PW-M comes from TME.

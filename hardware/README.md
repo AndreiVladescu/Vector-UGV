@@ -50,6 +50,7 @@ Lengths in the 3D model, plug to plug: VBAT cables 62–99 mm, pack lead 174, J-
 | M3×16 button head | 1: lidar, the post with the open top |
 | M3 nuts | 14 captive in the prints |
 | M2.5×6 button head and M2.5 heat-set inserts | 7: carrier 4, power board 3 |
+| CM5 spacers, M2.5, 4.0 mm long | 4: they match the connector's 4 mm stack, which leaves 2.5 mm under the module |
 | Module mount | 4 hex standoffs 30 mm F-F, 4 of 25 mm M-F, 4 set screws M3×16, 4 washers, 4 nuts, 4 countersunk M3×10, and 4 more for each module |
 
 The screws are for the parts around the hull; the legs' and the hull's own aren't counted.
