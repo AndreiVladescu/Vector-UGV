@@ -59,6 +59,14 @@ def test_stops_then_steps_around():
     assert vx > 0 and vy == 0
 
 
+def test_a_new_mission_starts_unblocked():
+    f = Follower(Limits())
+    f.start([(10, 0)])
+    f.update(0, 0, 0, t=0.0, free=0.4)
+    f.start([(10, 0)])
+    assert 'blocked' in f.update(0, 0, 0, t=60.0, free=0.4)[3]
+
+
 def test_turning_in_place_ignores_what_is_ahead():
     f = Follower(Limits())
     f.start([(-10, 0)])

@@ -52,6 +52,7 @@ class Follower:
     def start(self, points):
         self.points = list(points)
         self.index = 0
+        self.blocked_since = None
 
     def cancel(self):
         self.points = []

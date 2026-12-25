@@ -72,7 +72,13 @@ def clearance(points_xy, half_width=0.25, look=2.0):
     x, y = points_xy[:, 0], points_xy[:, 1]
     ahead = (x > 0) & (np.abs(y) < half_width) & (x < look)
     free = float(x[ahead].min()) if ahead.any() else math.inf
-    near = (x > -0.2) & (x < look)
-    left = np.count_nonzero(near & (y > 0))
-    right = np.count_nonzero(near & (y < 0))
-    return free, 1 if left <= right else -1
+
+    def room(ys):
+        """For one side (ys positive toward it): does the sidestep that clears what's ahead fit
+        before something beside the robot, how short is it, and how far away is that something."""
+        block = ahead & (x < free + half_width)
+        need = float(ys[block].max()) + half_width if block.any() else 0.0
+        beside = (np.abs(x) < half_width) & (ys > 0)
+        gap = float(ys[beside].min()) - half_width if beside.any() else math.inf
+        return gap >= need, -need, gap
+    return free, 1 if room(y) >= room(-y) else -1

@@ -55,7 +55,15 @@ class WaypointFollower(Node):
         self.create_subscription(Float32MultiArray, 'obstacles/clearance', self.on_clearance, 10)
         self.create_service(Trigger, 'mission/cancel', self.on_cancel)
         self.create_timer(1.0 / self.declare_parameter('rate', 10.0).value, self.tick)
+        # sitting down, an e-stop or a dropped leg ends the mission: it mustn't walk on after a wake
+        self.mode = None
+        self.create_subscription(String, 'gait_node/mode', self.on_mode, LATCHED)
         self.set_status('idle')
+
+    def on_mode(self, msg):
+        self.mode = msg.data
+        if self.mode != 'walk' and (self.follower.active or self.pending):
+            self.stop(f'cancelled: robot is {self.mode}')
 
     def set_status(self, text):
         if text != self.status:
@@ -79,8 +87,14 @@ class WaypointFollower(Node):
 
     def on_mission(self, msg):
         self.status = ''  # every mission gets an answer, even the same one as last time
+        if self.follower.active or self.pending:  # whatever comes of the new one, the old one is over
+            self.follower.cancel()
+            self.pending = None
+            self.cmd.publish(Twist())
         if not msg.poses:
-            return self.stop('idle')
+            return self.set_status('idle')
+        if self.mode not in (None, 'walk'):
+            return self.set_status(f'rejected: robot is {self.mode}')
         if time.monotonic() - self.fix_t > 5.0:
             # before the first fix navsat_transform has no datum and fromLL answers nonsense
             return self.set_status('rejected: no GNSS fix yet')

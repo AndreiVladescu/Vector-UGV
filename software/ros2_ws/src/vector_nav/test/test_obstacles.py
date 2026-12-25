@@ -54,6 +54,14 @@ def test_clearance_and_side():
     assert clearance(np.zeros((0, 2)))[0] == math.inf
 
 
+def test_side_goes_by_room_not_by_how_many_points():
+    wall = np.array([[0.1 * i - 0.2, 1.8] for i in range(20)])     # long wall on the left, far off
+    ahead = np.array([[0.5, 0.0]])
+    assert clearance(np.vstack([ahead, wall, [[0.1, -0.4]]]))[1] == 1    # one thing close on the right
+    assert clearance(np.array([[0.5, 0.2], [0.5, -0.05]]))[1] == -1    # less to clear on the right
+    assert clearance(np.array([[0.5, -0.2], [0.5, 0.05]]))[1] == 1
+
+
 def test_sectors():
     s = sectors(np.array([[0.5, 0.0], [0.9, 0.05], [0.0, 1.2], [-0.4, -0.01], [3.0, 0.0]]))
     assert len(s) == 12
