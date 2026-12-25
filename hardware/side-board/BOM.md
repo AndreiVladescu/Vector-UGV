@@ -21,7 +21,7 @@ Per board = 3 leg cells + shared parts. Small resistors and capacitors are 0402;
 | 2 | Buck feedback | 90.9k / 10k 1 % (6.0 V from 0.6 V) | 0402 | 0.02 | |
 | 1 | EN pull-down | 100k | 0402 | 0.01 | R217: buck off while the MCU is in reset |
 | 1 | E-stop diode | BAT54J | SOD-323F | 0.10 | anode BUCK_EN, cathode ESTOP_N: the hardware e-stop holds the servo buck off |
-| 1 | BUCK_EN series | 1k | 0402 | 0.01 | between PB0 and BUCK_EN, so the diode wins over the MCU pin |
+| 1 | BUCK_EN series | 10k | 0402 | 0.01 | between PB0 and BUCK_EN: with six legs on ESTOP_N the diode still pulls BUCK_EN down to about 0.5 V |
 | 1 | PG pull-up | 100k | 0402 | 0.01 | R218 |
 | 1 | Current amp | INA181A1IDBVR (×20) | SOT-23-6 | 0.40 | + 100 nF |
 | 1 | Shunt | 10 mΩ 1 %, ≥ 1 W | 2512 | 0.30 | 7.5 A stall → 0.56 W |
