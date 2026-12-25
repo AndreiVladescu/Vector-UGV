@@ -16,7 +16,7 @@ gait_node:
     # body offset from the walking frame, m and rad; ramped, can be set live
     body_x: 0.0
     body_y: 0.0
-    body_z: 0.0
+    body_z: 0.0         # with the t/b height, kept within height_min..height_max
     body_roll: 0.0
     body_pitch: 0.0
     body_yaw: 0.0
@@ -24,6 +24,7 @@ gait_node:
     level: false
     level_gain: 2.0     # 1/s
     level_max: 0.3      # rad
+    level_walk_max: 0.1 # rad, of that while walking: more, and the legs run out of joint range
     # Sentinel Stance: the feet step out to sentinel_reach (wave order, five legs carrying), then
     # the hip goes down to sentinel_height, just above where the belly (bottom plate, ~29 mm
     # below the femur axis) touches; 140 mm is the narrowest reach that gets there with 5 deg

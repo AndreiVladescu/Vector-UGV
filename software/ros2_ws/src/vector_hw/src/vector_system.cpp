@@ -33,6 +33,9 @@ VectorSystem::CallbackReturn VectorSystem::on_init(
   if (auto it = info_.hardware_parameters.find("timeout_ms"); it != info_.hardware_parameters.end()) {
     timeout_ = std::chrono::milliseconds(std::stoi(it->second));
   }
+  if (auto it = info_.hardware_parameters.find("wait_s"); it != info_.hardware_parameters.end()) {
+    wait_ = std::chrono::seconds(std::stoi(it->second));
+  }
 
   for (size_t k = 0; k < info_.joints.size(); ++k) {
     const auto & name = info_.joints[k].name;
@@ -55,7 +58,7 @@ VectorSystem::CallbackReturn VectorSystem::on_init(
       }
     }
   }
-  cmd_ = pos_;
+  cmd_ = out_ = pos_;
   for (const auto & g : info_.gpios) {
     if (g.name != "legs") {
       continue;
@@ -82,9 +85,9 @@ VectorSystem::CallbackReturn VectorSystem::on_configure(const rclcpp_lifecycle::
 
 VectorSystem::CallbackReturn VectorSystem::on_activate(const rclcpp_lifecycle::State &)
 {
-  // Wait for every leg to report its measured angles (up to 1 s).
+  // Wait for every leg to report; a CAN adapter or a side board can be some seconds late.
   seen_.fill(false);
-  const auto deadline = Clock::now() + std::chrono::seconds(1);
+  const auto deadline = Clock::now() + wait_;
   while (Clock::now() < deadline) {
     drain();
     if (std::all_of(seen_.begin(), seen_.end(), [](bool s) {return s;})) {
@@ -98,7 +101,8 @@ VectorSystem::CallbackReturn VectorSystem::on_activate(const rclcpp_lifecycle::S
       return CallbackReturn::ERROR;
     }
   }
-  cmd_ = pos_;  // hold where the legs are
+  cmd_ = out_ = pos_;  // hold where the legs are
+  follow_.fill(false);
   vel_.fill(0);
   RCLCPP_INFO(log_, "all six legs up");
   return CallbackReturn::SUCCESS;
@@ -180,8 +184,8 @@ hardware_interface::return_type VectorSystem::read(const rclcpp::Time &, const r
   }
 
   int active = 0;
-  for (auto st : leg_state_) {
-    active += st == vector::can::kActive;
+  for (int l = 0; l < kLegs; ++l) {
+    active += leg_state_[l] == vector::can::kActive && follow_[l];
   }
   legs_active_ = active == kLegs ? 1.0 : active == 0 ? 0.0 : 0.5;
 
@@ -195,14 +199,36 @@ hardware_interface::return_type VectorSystem::read(const rclcpp::Time &, const r
   return hardware_interface::return_type::OK;
 }
 
-hardware_interface::return_type VectorSystem::write(const rclcpp::Time &, const rclcpp::Duration &)
+hardware_interface::return_type VectorSystem::write(const rclcpp::Time &, const rclcpp::Duration & period)
 {
-  // NaN until the power controller has said anything: keep the legs on, no e-stop.
+  soft_start(period.seconds());
+  // NaN until the power controller has said anything: the legs stay off (a robot description
+  // without the legs gpio has no switch, so there they're on), no e-stop.
   // An e-stop also drops enable, so releasing it leaves the legs off until they are
   // switched on again (the gait node's ~/wake).
   const bool estop = !std::isnan(legs_estop_cmd_) && legs_estop_cmd_ >= 0.5;
-  send_all(!estop && (std::isnan(legs_enable_cmd_) || legs_enable_cmd_ >= 0.5), estop);
+  send_all(!estop && (!has_gpio_ || legs_enable_cmd_ >= 0.5), estop);
   return hardware_interface::return_type::OK;
+}
+
+void VectorSystem::soft_start(double dt)
+{
+  const double step = kSoftSpeed * dt;
+  for (int l = 0; l < kLegs; ++l) {
+    const bool active = leg_state_[l] == vector::can::kActive;
+    bool there = true;
+    for (int i = l * 3; i < l * 3 + 3; ++i) {
+      if (!active) {
+        out_[i] = pos_[i];
+      } else if (follow_[l] || std::isnan(cmd_[i]) || std::abs(cmd_[i] - out_[i]) <= step) {
+        out_[i] = std::isnan(cmd_[i]) ? out_[i] : cmd_[i];
+      } else {
+        out_[i] += std::copysign(step, cmd_[i] - out_[i]);
+        there = false;
+      }
+    }
+    follow_[l] = active && there;
+  }
 }
 
 void VectorSystem::send_all(bool enable, bool estop)
@@ -210,9 +236,9 @@ void VectorSystem::send_all(bool enable, bool estop)
   bus_.send(vector::can::encode_sync(sync_counter_++, vector::can::Mode::Walk, estop));
   for (int l = 0; l < kLegs; ++l) {
     vector::can::LegCmd c;
-    c.coxa = cmd_[l * 3 + 0] / kDeg;
-    c.femur = cmd_[l * 3 + 1] / kDeg;
-    c.tibia = cmd_[l * 3 + 2] / kDeg;
+    c.coxa = out_[l * 3 + 0] / kDeg;
+    c.femur = out_[l * 3 + 1] / kDeg;
+    c.tibia = out_[l * 3 + 2] / kDeg;
     c.enable = enable;
     c.counter = cmd_counter_;
     bus_.send(vector::can::encode_leg_cmd(l, c));

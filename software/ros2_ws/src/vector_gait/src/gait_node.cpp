@@ -23,6 +23,7 @@
 #include <deque>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "control_msgs/msg/dynamic_interface_group_values.hpp"
@@ -32,6 +33,7 @@
 #include "sensor_msgs/msg/imu.hpp"
 #include "sensor_msgs/msg/joint_state.hpp"
 #include "rclcpp/rclcpp.hpp"
+#include "std_msgs/msg/bool.hpp"
 #include "std_msgs/msg/float64_multi_array.hpp"
 #include "std_msgs/msg/string.hpp"
 #include "std_srvs/srv/set_bool.hpp"
@@ -75,6 +77,17 @@ public:
     p.max_stride = declare_parameter("max_stride", p.max_stride);
     p.accel = declare_parameter("accel", p.accel);
     p.turn_accel = declare_parameter("turn_accel", p.turn_accel);
+    for (auto [name, lo, hi] : {std::tuple{"coxa_limits", &p.limits.min.coxa, &p.limits.max.coxa},
+        std::tuple{"femur_limits", &p.limits.min.femur, &p.limits.max.femur},
+        std::tuple{"tibia_limits", &p.limits.min.tibia, &p.limits.max.tibia}})
+    {
+      const auto v = declare_parameter(name, std::vector<double>{*lo, *hi});
+      if (v.size() != 2 || v[0] >= v[1]) {
+        throw std::runtime_error(std::string(name) + " needs the lowest and the highest angle");
+      }
+      *lo = v[0];
+      *hi = v[1];
+    }
     const auto gait_name = declare_parameter("gait", std::string("tripod"));
     if (!vector::parse_gait(gait_name, p.type)) {
       throw std::runtime_error("unknown gait: " + gait_name);
@@ -102,9 +115,13 @@ public:
     level_ = declare_parameter("level", false);
     leveler_ = std::make_unique<vector::Leveler>(
       declare_parameter("level_gain", 2.0), declare_parameter("level_max", 0.3));
+    level_walk_max_ = declare_parameter("level_walk_max", 0.1);
     imu_sub_ = create_subscription<sensor_msgs::msg::Imu>(
       "imu", rclcpp::SensorDataQoS(), [this](sensor_msgs::msg::Imu::SharedPtr msg) {
         const auto & q = msg->orientation;
+        if (!std::isfinite(q.w + q.x + q.y + q.z)) {
+          return;
+        }
         imu_roll_ = std::atan2(2 * (q.w * q.x + q.y * q.z), 1 - 2 * (q.x * q.x + q.y * q.y));
         imu_pitch_ = std::asin(std::clamp(2 * (q.w * q.y - q.z * q.x), -1.0, 1.0));
         last_imu_ = now();
@@ -130,6 +147,10 @@ public:
 
     cmd_sub_ = create_subscription<geometry_msgs::msg::Twist>(
       "cmd_vel", 10, [this](geometry_msgs::msg::Twist::SharedPtr msg) {
+        if (!std::isfinite(msg->linear.x + msg->linear.y + msg->linear.z + msg->angular.z)) {
+          RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 2000, "cmd_vel with NaN or inf ignored");
+          return;
+        }
         const bool height_only = msg->linear.z != 0.0 && msg->linear.x == 0.0 &&
           msg->linear.y == 0.0 && msg->angular.z == 0.0;
         if (mode_ != Mode::Walk) {
@@ -163,6 +184,8 @@ public:
       });
     mode_pub_ = create_publisher<std_msgs::msg::String>(
       "~/mode", rclcpp::QoS(1).transient_local());
+    estop_pub_ = create_publisher<std_msgs::msg::Bool>("~/estopped", rclcpp::QoS(1).transient_local());
+    estop_pub_->publish(std_msgs::msg::Bool());
     sentinel_srv_ = create_service<std_srvs::srv::Trigger>(
       "~/sentinel", [this](const std_srvs::srv::Trigger::Request::SharedPtr,
       std_srvs::srv::Trigger::Response::SharedPtr res) {
@@ -178,7 +201,6 @@ public:
         res->success = mode_ == Mode::Sentinel && !estop_;
         res->message = res->success ? "waking up" : estop_ ? "e-stop engaged" : "only from sentinel";
         if (res->success) {
-          power(true);
           set_mode(Mode::Powering);
         }
       });
@@ -189,7 +211,17 @@ public:
         res->success = true;
         res->message = req->data ? "e-stop: legs off" : "released, ~/wake to stand up";
       });
-    set_mode(Mode::Walk);
+    // On the robot: the legs are off and may lie anywhere, so begin in the sentinel pose. With
+    // stand_at_start it stands up the usual way as soon as leg_power is there, else on ~/wake.
+    const bool stand = declare_parameter("stand_at_start", true);
+    if (declare_parameter("start_down", false)) {
+      starting_ = stand;
+      power_t_ = now();
+      gpio_enable_ = 0.0;
+      go_down_at_once();
+    } else {
+      set_mode(Mode::Walk);
+    }
     tf_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
     trail_pub_ = create_publisher<visualization_msgs::msg::MarkerArray>("foot_trails", 10);
 
@@ -199,6 +231,10 @@ public:
         res.successful = true;
         for (const auto & prm : params) {
           if (prm.get_name().rfind("body_", 0) == 0) {
+            if (prm.get_type() == rclcpp::ParameterType::PARAMETER_DOUBLE && !std::isfinite(prm.as_double())) {
+              res.successful = false;
+              res.reason = "not a finite number";
+            }
             pose_dirty_ = true;
             continue;
           }
@@ -250,7 +286,8 @@ private:
     }
 
     // only while walking: with the legs off or the body going down it can't follow, and would wind up
-    if (level_ && mode_ == Mode::Walk && have_imu_ && (t - last_imu_).seconds() < 0.2) {
+    const bool legs_ok = !have_power_ || legs_were_up_;
+    if (level_ && mode_ == Mode::Walk && legs_ok && have_imu_ && (t - last_imu_).seconds() < 0.2) {
       leveler_->update(imu_roll_, imu_pitch_, dt);
       pose_dirty_ = true;
     }
@@ -269,14 +306,17 @@ private:
       set_mode(Mode::Halted);
     }
     sentinel_step(t);
+    // leg_power only gets one message per command otherwise, and none at all before it's active
+    if (gpio_sent_ && (t - last_gpio_).seconds() > 0.25) {
+      legs_gpio({}, {});
+    }
     // all six legs seen up before the first step (on the robot; mock joints have no power state)
-    const bool legs_ok = !have_power_ || legs_were_up_;
     if (mode_ == Mode::Walk && !legs_ok && (cmd_.vx != 0 || cmd_.vy != 0 || cmd_.wz != 0)) {
       RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 2000, "not all legs active yet, not walking");
     }
     const vector::Twist2D cmd = mode_ == Mode::Walk && legs_ok ? cmd_ : vector::Twist2D{};
     if (!gait_->update(cmd, dt)) {
-      RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 1000, "foot target out of reach");
+      RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 1000, "foot target out of reach or past a joint limit");
     }
 
     history_i_ = (history_i_ + 1) % cmd_history_.size();
@@ -413,11 +453,24 @@ private:
     msg.interface_values[0].interface_names = {"enable", "estop"};
     msg.interface_values[0].values = {gpio_enable_, gpio_estop_};
     power_pub_->publish(msg);
+    last_gpio_ = now();
+    gpio_sent_ = true;
+  }
+
+  // the sentinel pose without moving there, for legs that are off
+  void go_down_at_once()
+  {
+    spread_feet(false);
+    down_ = true;
+    update_pose();
+    gait_->jump_to_pose();
+    set_mode(Mode::Sentinel);
   }
 
   void power(bool on)
   {
     legs_were_up_ = false;
+    power_t_ = now();
     legs_gpio({"enable"}, {on ? 1.0 : 0.0});
   }
 
@@ -425,6 +478,14 @@ private:
   {
     legs_active_ = active;
     have_power_ = true;
+    if (starting_) {
+      starting_ = false;
+      set_mode(Mode::Powering);
+      return;
+    }
+    if (mode_ == Mode::Sentinel && active > 0.001 && (now() - mode_t_).seconds() > 1.0) {
+      RCLCPP_ERROR_THROTTLE(get_logger(), *get_clock(), 2000, "legs still on%s", estop_ ? " under an e-stop" : "");
+    }
     // Powering checks the legs itself; in Raising and Gathering they were all up a moment ago
     const bool standing_up = mode_ == Mode::Raising || mode_ == Mode::Gathering;
     if (mode_ != Mode::Walk && !standing_up) {
@@ -442,21 +503,32 @@ private:
 
   void estop(bool on)
   {
+    if (on && estop_) {
+      legs_gpio({"enable", "estop"}, {0.0, 1.0});  // held (the radio repeats it)
+      return;
+    }
+    starting_ = false;
     estop_ = on;
+    std_msgs::msg::Bool state;
+    state.data = on;
+    estop_pub_->publish(state);
     if (!on) {
       legs_gpio({"estop"}, {0.0});
       RCLCPP_WARN(get_logger(), "e-stop released, ~/wake to stand up");
       return;
     }
     legs_were_up_ = false;
+    power_t_ = now();
     legs_gpio({"enable", "estop"}, {0.0, 1.0});
     cmd_ = {};
     // the body is on the ground by now; command the sentinel pose so waking starts from it
-    spread_feet(false);
-    sentinel_z_ = (sentinel_height_ - gait_->params().body_height) - (get_parameter("body_z").as_double() + height_);
-    pose_dirty_ = true;
     RCLCPP_ERROR(get_logger(), "e-stop");
-    set_mode(Mode::Sentinel);
+    go_down_at_once();
+  }
+
+  double standing_z() const
+  {
+    return std::clamp(get_parameter("body_z").as_double() + height_, height_min_, height_max_);
   }
 
   bool body_at(double z) const {return std::abs(gait_->body_pose().z - z) < 1e-4;}
@@ -477,7 +549,7 @@ private:
   void sentinel_step(const rclcpp::Time & t)
   {
     const double down = sentinel_height_ - gait_->params().body_height;
-    const double up = get_parameter("body_z").as_double() + height_;
+    const double up = standing_z();
     switch (mode_) {
       case Mode::Stopping:
         if (gait_->standing()) {
@@ -487,7 +559,7 @@ private:
         break;
       case Mode::Spreading:
         if (gait_->standing()) {
-          sentinel_z_ = down - up;
+          down_ = true;
           pose_dirty_ = true;
           set_mode(Mode::Lowering);
         }
@@ -499,8 +571,15 @@ private:
         }
         break;
       case Mode::Powering:
-        if (!have_power_ || legs_active_ > 0.999) {
-          sentinel_z_ = 0;
+        if (gpio_enable_ < 0.5) {
+          // off for long enough that every leg has seen it: that's what clears a fault
+          if ((t - power_t_).seconds() > 0.3) {
+            power(true);
+          }
+        } else if ((t - power_t_).seconds() < 0.2) {
+          break;  // the state may still be the one from before
+        } else if (!have_power_ || legs_active_ > 0.999) {
+          down_ = false;
           pose_dirty_ = true;
           set_mode(Mode::Raising);
         } else if ((t - mode_t_).seconds() > power_timeout_) {
@@ -545,9 +624,11 @@ private:
     vector::BodyPose b;
     b.x = get_parameter("body_x").as_double();
     b.y = get_parameter("body_y").as_double();
-    b.z = get_parameter("body_z").as_double() + height_ + sentinel_z_;
-    b.roll = get_parameter("body_roll").as_double() + (level_ ? leveler_->roll() : 0.0);
-    b.pitch = get_parameter("body_pitch").as_double() + (level_ ? leveler_->pitch() : 0.0);
+    b.z = down_ ? sentinel_height_ - gait_->params().body_height : standing_z();
+    // walking takes most of the joint range, so there's less left to tilt the body with
+    const double tilt = gait_->standing() ? M_PI : level_walk_max_;
+    b.roll = get_parameter("body_roll").as_double() + (level_ ? std::clamp(leveler_->roll(), -tilt, tilt) : 0.0);
+    b.pitch = get_parameter("body_pitch").as_double() + (level_ ? std::clamp(leveler_->pitch(), -tilt, tilt) : 0.0);
     b.yaw = get_parameter("body_yaw").as_double();
     gait_->set_body_pose(b);
     pose_dirty_ = false;
@@ -597,6 +678,7 @@ private:
   bool pose_dirty_ = false;
   bool publish_odom_ = true;
   bool level_ = false, have_imu_ = false;
+  double level_walk_max_ = 0.1;
   double imu_roll_ = 0, imu_pitch_ = 0;
   rclcpp::Time last_imu_, last_power_;
   std::unique_ptr<vector::Leveler> leveler_;
@@ -614,8 +696,12 @@ private:
   rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr joint_sub_;
   Mode mode_ = Mode::Walk;
   rclcpp::Time mode_t_;
-  double sentinel_height_ = 0.03, power_timeout_ = 10.0, sentinel_z_ = 0, legs_active_ = 1.0;
+  double sentinel_height_ = 0.03, power_timeout_ = 10.0, legs_active_ = 1.0;
+  bool down_ = false;      // body at sentinel_height instead of the standing height
+  bool starting_ = false;  // start_down, and leg_power hasn't said anything yet
   double gpio_enable_ = 1.0, gpio_estop_ = 0.0;  // last values sent to leg_power
+  bool gpio_sent_ = false;
+  rclcpp::Time last_gpio_, power_t_;
   double sentinel_reach_ = 0.14, stand_reach_ = 0.108;
   bool spread_ = false;  // feet at sentinel_reach, walk_type_ holds the gait to go back to
   vector::GaitType walk_type_ = vector::GaitType::Tripod;
@@ -623,6 +709,7 @@ private:
   rclcpp::Publisher<control_msgs::msg::DynamicInterfaceGroupValues>::SharedPtr power_pub_;
   rclcpp::Subscription<control_msgs::msg::DynamicInterfaceGroupValues>::SharedPtr power_sub_;
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr mode_pub_;
+  rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr estop_pub_;
   rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr sentinel_srv_, wake_srv_;
   rclcpp::Service<std_srvs::srv::SetBool>::SharedPtr estop_srv_;
   double x_ = 0, y_ = 0, yaw_ = 0;

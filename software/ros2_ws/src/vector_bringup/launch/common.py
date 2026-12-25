@@ -16,6 +16,7 @@ def geometry_params(path):
         'mount_x': [float(m[leg]['x']) for leg in LEGS],
         'mount_y': [float(m[leg]['y']) for leg in LEGS],
         'mount_yaw': [float(m[leg]['yaw']) for leg in LEGS],
+        **{f'{j}_limits': [float(a) for a in g['limits'][j]] for j in ('coxa', 'femur', 'tibia')},
         'reach': g['stand']['reach'],
         'body_height': g['stand']['height'],
     }

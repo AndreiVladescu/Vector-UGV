@@ -44,11 +44,13 @@ private:
   static constexpr int kJoints = 18;
 
   void drain();
+  void soft_start(double dt);
   void send_all(bool enable, bool estop);
 
   vector::can::SocketCan bus_;
   std::string ifname_ = "can0";
   std::chrono::milliseconds timeout_{100};
+  std::chrono::seconds wait_{10};  // for all six legs at activation
 
   // joint i = leg * 3 + {coxa, femur, tibia}; info_.joints[k] maps to slot_[k]
   std::array<int, kJoints> slot_{};
@@ -56,7 +58,12 @@ private:
   std::array<Clock::time_point, kLegs> last_rx_{};
   std::array<bool, kLegs> seen_{};
   std::array<uint8_t, kLegs> leg_state_{};
-  double legs_enable_cmd_ = 1.0, legs_estop_cmd_ = 0.0, legs_active_ = 0.0;
+  // What goes out: cmd_ once a leg is active and there, before that where the leg is, and in
+  // between from there to cmd_ at kSoftSpeed, so legs that just woke up don't snap to a pose.
+  static constexpr double kSoftSpeed = 1.0;  // rad/s
+  std::array<double, kJoints> out_{};
+  std::array<bool, kLegs> follow_{};
+  double legs_enable_cmd_ = 0.0, legs_estop_cmd_ = 0.0, legs_active_ = 0.0;
   bool has_gpio_ = false, has_estop_ = false;
   uint16_t sync_counter_ = 0;
   uint8_t cmd_counter_ = 0;

@@ -301,6 +301,17 @@ class TestKinematicSim(unittest.TestCase):
         self.key(Twist())
         self.spin_for(2.0)
 
+    def test_height_change_while_sitting_down(self):
+        """The body height moves while the robot goes down: it still gets there."""
+        self.wait_ready()
+        self.assertTrue(self.call('/gait_node/sentinel'))
+        self.assertTrue(self.wait_mode('lowering', 10.0), f'mode {self.mode}')
+        self.assertTrue(self.set_param('body_z', 0.02))
+        self.assertTrue(self.wait_mode('sentinel', 10.0), f'mode {self.mode}')
+        self.assertTrue(self.set_param('body_z', 0.0))
+        self.assertTrue(self.call('/gait_node/wake'))
+        self.assertTrue(self.wait_mode('walk', 20.0), f'mode {self.mode}')
+
     def test_halted_when_a_leg_drops_out(self):
         """All six were active, then one isn't: stop walking, until a sentinel/wake cycle."""
         self.wait_ready()

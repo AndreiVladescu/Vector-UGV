@@ -21,7 +21,7 @@ import sys
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, Shutdown
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.conditions import IfCondition
 from launch.substitutions import Command, LaunchConfiguration, PythonExpression
@@ -69,7 +69,9 @@ def generate_launch_description():
             package='controller_manager',
             executable='ros2_control_node',
             parameters=[os.path.join(bringup, 'config', 'controllers.yaml')],
-            remappings=[('~/robot_description', '/robot_description')]),
+            remappings=[('~/robot_description', '/robot_description')],
+            # nothing works without it, so start over as a whole (docker restarts the container)
+            on_exit=[Shutdown(reason='ros2_control_node is gone')]),
 
         Node(
             package='controller_manager',
@@ -82,6 +84,11 @@ def generate_launch_description():
             parameters=[
                 os.path.join(gait, 'config', 'gait.yaml'),
                 geometry_params(os.path.join(desc, 'config', 'legs.yaml')),
+                {'start_down': ParameterValue(PythonExpression(["'", LaunchConfiguration('hardware'), "' == 'can'"]), value_type=bool)},
+                # with operators around, someone wakes it
+                {'stand_at_start': ParameterValue(PythonExpression(["'", LaunchConfiguration('links'), "' != 'true'"]), value_type=bool)},
+                # the link manager streams while someone drives: silence means stop
+                {'cmd_timeout': ParameterValue(PythonExpression(["0.5 if '", LaunchConfiguration('links'), "' == 'true' else 0.0"]), value_type=float)},
                 # with nav, odom -> base_link comes from the EKF instead
                 {'publish_odom_tf': ParameterValue(PythonExpression(["'", LaunchConfiguration('nav'), "' != 'true'"]), value_type=bool)}]),
 
@@ -133,6 +140,7 @@ def generate_launch_description():
         Node(
             package='vector_link',
             executable='link_manager.py',
+            respawn=True, respawn_delay=1.0,
             parameters=[{'lte_at_port': LaunchConfiguration('lte_at_port')}],
             condition=IfCondition(LaunchConfiguration('links'))),
         # obstacles around the robot, for the follower and the operator page's parking HUD
@@ -148,11 +156,13 @@ def generate_launch_description():
         Node(
             package='vector_link',
             executable='operator_page.py',
-            parameters=[{'token': LaunchConfiguration('page_key'), 'can_interface': LaunchConfiguration('can_interface')}],
+            parameters=[{'token': ParameterValue(LaunchConfiguration('page_key'), value_type=str),
+                         'can_interface': LaunchConfiguration('can_interface')}],
             condition=IfCondition(LaunchConfiguration('links'))),
         Node(
             package='vector_link',
             executable='elrs.py',
+            respawn=True, respawn_delay=1.0,
             parameters=[{'port': LaunchConfiguration('elrs_port')}],
             condition=IfCondition(PythonExpression(["'", LaunchConfiguration('elrs_port'), "' != ''"]))),
 
