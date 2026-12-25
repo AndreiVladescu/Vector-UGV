@@ -82,6 +82,17 @@ static bool save(struct power *p)
     return ok;
 }
 
+static void cm5(struct power *p, bool on)
+{
+    out(p, OUT_CM5_OFF, !on);
+    p->cm5_on = on;
+    p->cm5_t = now(p);
+}
+
+/* The CM5's buck starts at about 4 V. During pre-discharge (22 ohm) it would hold VBAT down, and
+   DSG would then close onto empty input capacitors: 5V_EN waits until DSG is really on. */
+static bool pack_on(struct power *p) { return p->bat_ok && (p->bat.fets & BQ_FET_DSG); }
+
 static void enter(struct power *p, enum power_state s)
 {
     p->state = s;
@@ -89,7 +100,7 @@ static void enter(struct power *p, enum power_state s)
     switch (s) {
     case POWER_ON:
         out(p, OUT_SHUTDOWN_REQ, false);
-        out(p, OUT_CM5_OFF, false);
+        cm5(p, pack_on(p));
         bq_fets(&p->bms, true);
         p->low_t = p->halted_t = p->pg_bad_t = 0;
         break;
@@ -98,7 +109,7 @@ static void enter(struct power *p, enum power_state s)
            diode. The side boards see VBAT too: their MCUs idle with the servo bucks off. */
         out(p, OUT_SHUTDOWN_REQ, false);
         out(p, OUT_ESTOP, false);
-        out(p, OUT_CM5_OFF, true);
+        cm5(p, false);
         bq_fets(&p->bms, true);
         p->no_input_t = 0;
         break;
@@ -109,13 +120,14 @@ static void enter(struct power *p, enum power_state s)
     case POWER_OFF:
         out(p, OUT_SHUTDOWN_REQ, false);
         out(p, OUT_ESTOP, false);
-        out(p, OUT_CM5_OFF, true);
+        cm5(p, false);
         save(p);
         bq_fets(&p->bms, false);
+        p->bat.fets = 0; /* a press before the next reading mustn't find DSG still on */
         p->off_t = 0;
         break;
     case POWER_FAULT:
-        out(p, OUT_CM5_OFF, true);
+        cm5(p, false);
         break;
     case POWER_BOOT:
         p->boot_tries = 0;
@@ -345,6 +357,8 @@ static void state_step(struct power *p)
            hardware. A stale SYNC lets go: the legs crouch and power down on their own then. */
         out(p, OUT_ESTOP, p->sync_estop && t - p->last_sync < SYNC_STALE_MS);
         keep_fets(p, t);
+        if (p->bat_ok && pack_on(p) != p->cm5_on)
+            cm5(p, !p->cm5_on);
         if (held(p, in(p, IN_HALTED), &p->halted_t, HALTED_MS)) {
             after_halt(p);
             break;
@@ -354,7 +368,7 @@ static void state_step(struct power *p)
             enter(p, POWER_HALTING);
             break;
         }
-        bool pg_bad = t - p->entered > 1000 && !in(p, IN_5V_PG);
+        bool pg_bad = p->cm5_on && t - p->cm5_t > 1000 && !in(p, IN_5V_PG);
         if (held(p, pg_bad, &p->pg_bad_t, PG_BAD_MS))
             p->faults |= PWR_FAULT_5V;
         else if (!pg_bad)

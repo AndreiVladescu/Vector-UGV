@@ -37,6 +37,8 @@ struct power {
 
     bool pressed, long_done; /* button */
     uint32_t press_t, edge_t;
+    bool cm5_on; /* 5V_EN let go */
+    uint32_t cm5_t;
     bool tripped;
     uint8_t trips;
     uint32_t trip_t;

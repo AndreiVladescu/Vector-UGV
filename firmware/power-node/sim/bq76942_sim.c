@@ -69,6 +69,8 @@ uint8_t bq76942_sim_fets(const struct bq76942_sim *s)
     uint8_t f = BQ_FET_CHG | BQ_FET_DSG;
     if (s->safety_a & (0x04 | 0x20 | 0x80)) /* CUV, OCD1, SCD */
         f &= ~BQ_FET_DSG;
+    else if (s->pre_ms < s->predischarge_ms)
+        f ^= BQ_FET_DSG | BQ_FET_PDSG;
     return f;
 }
 
@@ -270,6 +272,10 @@ void bq76942_sim_step(struct bq76942_sim *s, uint32_t ms)
         return;
     }
     uint8_t fets = bq76942_sim_fets(s);
+    if (!(fets & (BQ_FET_DSG | BQ_FET_PDSG)))
+        s->pre_ms = 0;
+    else if (s->pre_ms < s->predischarge_ms)
+        s->pre_ms += ms;
     bool flows = s->current_ma > 0 ? (fets & BQ_FET_CHG) : (fets & BQ_FET_DSG);
     if (flows) {
         s->accum_mah += s->current_ma * (double)ms / 3600000.0;

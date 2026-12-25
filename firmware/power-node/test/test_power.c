@@ -246,6 +246,40 @@ static void test_fets_resent(void)
     CHECK(!sim.bms.host_fets);
 }
 
+/* the CM5's buck must not load VBAT through the 22 ohm pre-discharge resistor */
+static void test_cm5_waits_for_dsg(void)
+{
+    printf("CM5 waits for DSG\n");
+    start(false, false, true); /* charging: DSG on, CM5 off */
+    CHECK(sim.outs[OUT_CM5_OFF]);
+    start(false, true, false);
+    sim.button = false;
+    power_sim_run(&sim, 500);
+    CHECK(!sim.outs[OUT_CM5_OFF]);
+
+    /* the pack drops and comes back through pre-discharge */
+    sim.bms.predischarge_ms = 200;
+    sim.bms.host_fets = false;
+    power_sim_run(&sim, 150);
+    CHECK(sim.outs[OUT_CM5_OFF]);
+    int early = 0, waited = 0;
+    for (int i = 0; i < 3000 && sim.outs[OUT_CM5_OFF]; i++) {
+        power_sim_run(&sim, 1);
+        waited += (bq76942_sim_fets(&sim.bms) & BQ_FET_PDSG) != 0;
+        early += !sim.outs[OUT_CM5_OFF] && !(bq76942_sim_fets(&sim.bms) & BQ_FET_DSG);
+    }
+    CHECK(waited >= 190 && !early);
+    CHECK(!sim.outs[OUT_CM5_OFF]);
+    CHECK(sim.p.state == POWER_ON);
+    power_sim_run(&sim, 3000);
+    CHECK(!(sim.p.faults & PWR_FAULT_5V));
+
+    /* and at a normal power-up */
+    power_cycle();
+    power_sim_run(&sim, 500);
+    CHECK(!sim.outs[OUT_CM5_OFF]);
+}
+
 static void test_crc_errors(void)
 {
     printf("BMS CRC errors\n");
@@ -870,6 +904,7 @@ int main(void)
     test_mcu_reset_while_charging();
     test_bms_por();
     test_fets_resent();
+    test_cm5_waits_for_dsg();
     test_crc_errors();
     test_charger_wake();
     test_spurious_wake();

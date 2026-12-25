@@ -25,6 +25,7 @@ struct bq76942_sim {
     uint16_t vc_mv[10];  /* per VC input; unused ones 0 */
     int16_t current_ma;  /* positive = charging */
     int16_t ts1_c, ts3_c, int_c; /* ts1_c -40: nothing on J-NTC, an open thermistor reads as deep cold */
+    uint32_t predischarge_ms, pre_ms; /* how long PDSG holds before DSG closes, and how long it has */
     bool ld_high;        /* something (a charger) keeps LD up: SHUTDOWN waits, FETs off and no I2C */
     double accum_mah;
     uint32_t accum_ms;

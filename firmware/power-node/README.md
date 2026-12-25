@@ -8,7 +8,7 @@ STM32C092 on the power board, CAN node 7. It sets up the BQ7694202 and the BQ257
 |---|---|---|
 | boot | as they were | BMS set up: button held or pack already on → on; USB-C in → charge; neither → off. BMS silent for 2 s → fault |
 | charge | CM5 off; the side boards get VBAT but their servo bucks stay off | button press → on; no USB-C for 5 s → off |
-| on | on | long press (2 s), key 40, low battery (a cell under 3.3 V or SoC under 2 % for 10 s) → halting; CM5 halted on its own → off / charge |
+| on | on; the CM5 waits until DSG is closed, its buck would load VBAT through the pre-discharge resistor | long press (2 s), key 40, low battery (a cell under 3.3 V or SoC under 2 % for 10 s) → halting; CM5 halted on its own → off / charge |
 | halting | on, SHUTDOWN_REQ_N low | HALTED for 1 s, 30 s timeout, or a second long press → off / charge |
 | off | FETs open, SoC saved | sends SHUTDOWN once the button is released (TS2 low would wake it straight back up); with USB-C in it goes to charge instead, since the BMS can't shut down then |
 | fault | CM5 off | retries the BMS every 5 s |
