@@ -108,7 +108,7 @@ static void battery_step(struct battery *b, struct power_sim *s)
 int main(int argc, char **argv)
 {
     const char *ifname = "vcan0";
-    struct battery bat = {.soc = 70, .capacity_mah = 8000, .load_ma = 3000};
+    struct battery bat = {.soc = 70, .capacity_mah = 5000, .load_ma = 3000};
     float halt_s = 3;
     bool charger = false;
     for (int i = 1; i < argc; i++) {

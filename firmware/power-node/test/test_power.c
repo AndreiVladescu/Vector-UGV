@@ -282,7 +282,7 @@ static void test_charger_wake(void)
     float soc = sim.p.gauge.soc;
     sim.bms.current_ma = 3000;
     power_sim_run(&sim, 60000);
-    CHECK_NEAR(sim.p.gauge.soc - soc, 3000.0 / 60 * 100 / 8000, 0.05);
+    CHECK_NEAR(sim.p.gauge.soc - soc, 3000.0 / 60 * 100 / 5000, 0.05);
 
     /* done: 100 % */
     bq76942_sim_cells(&sim.bms, 4150);
@@ -420,7 +420,7 @@ static void test_cuv_trip(void)
     printf("BMS undervoltage protection\n");
     start(false, true, false);
     sim.button = false;
-    bq76942_sim_cells(&sim.bms, 2700);
+    bq76942_sim_cells(&sim.bms, 2900);
     power_sim_run(&sim, 1100);
     CHECK(sim.p.faults & PWR_FAULT_BMS);
     struct power_detail_msg pd;
@@ -569,7 +569,7 @@ static void test_gauge(void)
     float soc = sim.p.gauge.soc;
     sim.bms.current_ma = -8000;
     power_sim_run(&sim, 360000);
-    CHECK_NEAR(soc - sim.p.gauge.soc, 10, 0.05);
+    CHECK_NEAR(soc - sim.p.gauge.soc, 16, 0.05);
     struct power_state_msg ps;
     CHECK(can_unpack_power_state(last(CAN_POWER_STATE | POWER_NODE), &ps));
     CHECK(ps.current_ma == -8000);

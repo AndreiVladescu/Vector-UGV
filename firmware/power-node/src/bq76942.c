@@ -22,7 +22,7 @@ static const struct setting {
     {0x9343, U2, 0x0010}, /* Mfg Status Init: FET_EN (normal FET control), permanent fail off */
     {0x9261, U1, 0xFC},   /* Enabled Protections A: SCD OCD2 OCD1 OCC COV CUV */
     {0x9262, U1, 0xF3},   /* Enabled Protections B: OTF OTINT OTD OTC UTD UTC */
-    {0x9275, U1, 55},     /* CUV 2.78 V (50.6 mV steps) */
+    {0x9275, U1, 59},     /* CUV 2.99 V (50.6 mV steps): the last resort, the robot shuts down at low_mv */
     {0x9278, U1, 84},     /* COV 4.25 V */
     {0x9280, U1, 4},      /* OCC 8 mV: 8 A charge */
     {0x9282, U1, 15},     /* OCD1 30 mV: 30 A */

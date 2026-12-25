@@ -92,7 +92,7 @@ class TestCanSimPower(unittest.TestCase):
         self.assertEqual(len(b.cell_voltage), 4)
         self.assertEqual(b.power_supply_status, BatteryState.POWER_SUPPLY_STATUS_DISCHARGING)
         self.assertTrue(self.spin_until(lambda: self.battery.capacity > 0, 5))
-        self.assertAlmostEqual(self.battery.capacity, 8.0)
+        self.assertAlmostEqual(self.battery.capacity, 5.0)
         board = self.diag['power: board']
         self.assertEqual(board.level, DiagnosticStatus.OK, board.message)
         self.assertTrue(board.message.startswith('on'), board.message)
@@ -112,7 +112,7 @@ class TestCanSimPower(unittest.TestCase):
                            capture_output=True, text=True, timeout=30)
         print(r.stdout, r.stderr)
         self.assertIn('power board: on', r.stdout)
-        self.assertIn('capacity_mah 8000', r.stdout)
+        self.assertIn('capacity_mah 5000', r.stdout)
         r = subprocess.run(['python3', os.path.join(LIB, 'leg_config.py'), '--channel', 'vcan0', 'power', 'bms', '0x9304'],
                            capture_output=True, text=True, timeout=30)
         self.assertIn('0x9304: 07 02', r.stdout)
