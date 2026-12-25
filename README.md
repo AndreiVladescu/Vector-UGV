@@ -62,7 +62,7 @@ ROS 2 Jazzy in Docker on the robot: gaits that keep every joint inside its limit
 
 - `docs/`: spec, connector pinouts, power budget, servo names and calibration. Start with `docs/spec.md`.
 - `hardware/`: one KiCad project per board, shared library in `lib/`, cable and parts list
-- `mechanical/`: CAD exports (STEP, STL) and harness drawings; empty until the first prints fit
+- `mechanical/`: print files (STL) and STEP for the cover, battery case, lidar case, nose and module mounts
 - `firmware/`: STM32C092 code for the leg, power and IO nodes, CAN bootloader
 - `software/`: CM5 / Pi 5 side: ROS 2 workspace, tools, Docker
 - `protocol/vector.dbc`: CAN message definitions, used by firmware and host

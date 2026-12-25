@@ -42,7 +42,8 @@ Lengths in the 3D model, plug to plug: VBAT cables 62–99 mm, pack lead 174, J-
 | JST PHR-2 with leads | 2 |
 | CR1220 for the carrier's clock | 1 |
 | 868 MHz and GNSS antennas with U.FL | 1 each |
-| Zip ties, 2.5 mm | 93 (150) |
+| Zip ties, 2.5 mm, black | 93 (150) |
+| Black braided sleeve, 6 mm | 2.1 m (3 m), over the leg bundles outside the body |
 | M3×8 button head | 12: cover 4, battery case 4, its end cap 2, nose pod 2 |
 | M3×10 button head | 11: lidar 3, front hull cover 4, nose pod 2, cable clamp 2 |
 | M3×16 button head | 1: lidar, the post with the open top |
