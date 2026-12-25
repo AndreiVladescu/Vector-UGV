@@ -36,6 +36,11 @@ Four board designs, five boards per robot, KiCad projects in `hardware/`:
 | CM5 carrier | 1 | Raspberry Pi CM5, CAN, two USB 3 Type-C ports, M.2, LoRa, IMU, controller for the radio link, lidar and GNSS |
 | Nose board | 1 | front distance sensor, compass, camera mount |
 
+| | |
+|---|---|
+| ![Side board](docs/img/board-side.png) | ![Power board](docs/img/board-power.png) |
+| ![CM5 carrier](docs/img/board-carrier.png) | ![Nose board](docs/img/board-nose.png) |
+
 One CAN bus at 1 Mbit/s connects the eight controllers. If the main computer goes quiet for 100 ms, the legs lower the body and switch off by themselves.
 
 ## Body
