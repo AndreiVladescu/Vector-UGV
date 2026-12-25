@@ -12,13 +12,15 @@ JSON API (all POST bodies JSON; with the token parameter set, every request need
   GET  /api/robot                   the leg geometry (legs.yaml) and the parts' outlines from the CAD
                                     model (silhouette.json, from tools/cad_urdf.py), once; gzip
   GET  /api/robot3d                 the simplified CAD model for the 3D view (robot3d.json), gzip
-  POST /api/cmd {vx, vy, wz}        -1..1 each, scaled by max_v / max_w, to cmd_vel/teleop
+  POST /api/cmd {vx, vy, wz, sid, seq}   -1..1 each, scaled by max_v / max_w, to cmd_vel/teleop; one that
+                                    arrives after a later seq from the same page (sid) is dropped
   POST /api/heartbeat
   POST /api/mission {points: [[lat, lon], ...]}    POST /api/cancel
   POST /api/home {lat, lon}         the home point link_manager walks back to on a total link loss
   POST /api/sentinel  /api/wake  /api/estop {on}
   POST /api/gait {name}             tripod, ripple or wave (only while standing)
-  POST /api/height {step}           body height up (+1) or down (-1) by 5 mm, gait_node body_z
+  POST /api/height {step}           body height up (+1) or down (-1) by 5 mm, gait_node body_z, within its
+                                    height_min..height_max
   POST /api/beep                    two beeps from the carrier's buzzer, to find the robot
   POST /api/blackbox                save the black box now (blackbox.py); state.blackbox names the last bag
   POST /api/calibrate {leg, joint, mode}   sweep a leg's servos over CAN (leg_config.py's calibration), only
@@ -39,7 +41,7 @@ import os
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 import rclpy
 import yaml
@@ -62,7 +64,13 @@ except ImportError:  # the page works without the vision messages, just without 
     Detection2DArray = Detection3DArray = None
 
 LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
-HEIGHT_STEP, HEIGHT_MIN, HEIGHT_MAX = 0.005, -0.04, 0.03
+HEIGHT_STEP = 0.005
+MAX_BODY = 64 * 1024
+# how long the page shows a value after its last message, s; older means whoever sent it is gone
+FRESH = {'battery': 3.0, 'fix': 5.0, 'attitude': 2.0, 'heading': 3.0, 'objects': 2.0}
+# latched topics come once, so there it's the publisher that has to be alive
+LATCHED_FROM = {'mode': 'gait_node/mode', 'active': 'links/active', 'mission': 'mission/status',
+                'estop_line': 'power/estop', 'estop_gait': 'gait_node/estopped'}
 # what the page shows from the IO MCU's diagnostics (io_bridge.py), parsed
 IO_NUM = ('vbat', 'v5', 'temp', 'uptime_s', 'lora_rssi', 'lora_snr')
 IO_INT = ('sats', 'fix_quality', 'beacons')
@@ -93,7 +101,10 @@ class Operator(Node):
         self.lock = threading.Lock()
         self.s = {'battery': None, 'mode': None, 'active': None, 'mission': None, 'estop': None,
                   'fix': None, 'heading': None, 'diag': {}, 'io': None, 'lora_rx': None, 'attitude': None,
-                  'home': None, 'blackbox': None, 'cal': None}
+                  'home': None, 'blackbox': None, 'cal': None, 'estop_line': None, 'estop_gait': None}
+        self.put_t = {}
+        self.seq = {}  # page (sid) -> its last drive command
+        self.height_range = (-0.005, 0.03)  # gait_node's, once it has answered
         self.cmd_pub = self.create_publisher(Twist, 'cmd_vel/teleop', 10)
         self.home_pub = self.create_publisher(GeoPoint, 'home/set', 10)
         self.hb_pub = self.create_publisher(Empty, 'operator/heartbeat', 10)
@@ -115,7 +126,8 @@ class Operator(Node):
         # where link_manager walks the robot back to when every link is gone
         self.sub(GeoPoint, 'home', lambda m: self.put('home', [m.latitude, m.longitude]), LATCHED)
         self.sub(String, 'blackbox/saved', lambda m: self.put('blackbox', {'name': m.data, 't': time.time()}))
-        self.sub(Bool, 'power/estop', lambda m: self.put('estop', m.data), LATCHED)
+        self.sub(Bool, 'power/estop', lambda m: self.put('estop_line', m.data), LATCHED)
+        self.sub(Bool, 'gait_node/estopped', lambda m: self.put('estop_gait', m.data), LATCHED)
         self.sub(NavSatFix, 'gnss/fix', self.on_fix)
         self.sub(Odometry, 'odometry/global', self.on_odom)
         self.sub(DiagnosticArray, '/diagnostics', self.on_diag)
@@ -164,6 +176,7 @@ class Operator(Node):
     def put(self, key, value):
         with self.lock:
             self.s[key] = value
+            self.put_t[key] = time.monotonic()
 
     def on_battery(self, m):
         # time left: the charge in the pack over the discharge current averaged over a minute
@@ -243,14 +256,18 @@ class Operator(Node):
     def refresh_params(self):
         """The gait and body height as gait_node has them, for the page."""
         if not self.get_params.service_is_ready():
+            self.put('gait', None)
+            self.put('body_z', None)
             return
-        fut = self.get_params.call_async(GetParameters.Request(names=['gait', 'body_z']))
+        fut = self.get_params.call_async(GetParameters.Request(names=['gait', 'body_z', 'height_min', 'height_max']))
 
         def done(f):
             r = f.result()
-            if r and len(r.values) == 2:
+            if r and len(r.values) == 4:
                 self.put('gait', r.values[0].string_value or None)
                 self.put('body_z', round(r.values[1].double_value, 3))
+                if r.values[2].type == r.values[3].type == ParameterType.PARAMETER_DOUBLE:
+                    self.height_range = (r.values[2].double_value, r.values[3].double_value)
         fut.add_done_callback(done)
 
     def set_param(self, name, value):
@@ -274,12 +291,14 @@ class Operator(Node):
 
     def height(self, step):
         z = self.s.get('body_z') or 0.0
-        z = max(HEIGHT_MIN, min(HEIGHT_MAX, z + (HEIGHT_STEP if step > 0 else -HEIGHT_STEP)))
+        low, high = self.height_range
+        z = max(low, min(high, z + (HEIGHT_STEP if step > 0 else -HEIGHT_STEP)))
         return self.set_param('body_z', round(z, 3))
 
     def on_joints(self, m):
         with self.lock:
             self.pose['joints'] = {n: round(p, 3) for n, p in zip(m.name, m.position)}
+            self.pose['joints_t'] = time.time()
 
     def on_legs(self, m):
         t = m.twist.twist
@@ -297,6 +316,8 @@ class Operator(Node):
             p['mode'] = self.s['mode']
         if p.get('sectors_t') and time.time() - p['sectors_t'] > 1.0:
             p['sectors'] = None  # stale: no HUD rather than an old one
+        if p.get('joints_t') and time.time() - p['joints_t'] > 1.0:
+            p['joints'], p['motion'] = {}, [0.0, 0.0, 0.0]
         return p
 
     def on_lora(self, m):
@@ -333,18 +354,38 @@ class Operator(Node):
     def state(self):
         with self.lock:
             s = json.loads(json.dumps(self.s))
+            mono = time.monotonic()
+            old = [k for k, limit in FRESH.items() if mono - self.put_t.get(k, -1e9) > limit]
+        old += [k for k, topic in LATCHED_FROM.items() if not self.count_publishers(topic)]
+        for k in old:
+            s[k] = [] if k == 'objects' else None
+        # the wire (power board) or ros (gait_node), whichever knows
+        known = [v for v in (s.pop('estop_line'), s.pop('estop_gait')) if v is not None]
+        s['estop'] = any(known) if known else None
         now = time.time()
-        # the IO bridge and the IMU report every second; anything older means they're gone
-        stale = [k for k, d in s['diag'].items() if now - d.pop('t') > 5.0 and k.startswith(('io: ', 'imu: '))]
+        # everything reports at least every second; anything older means it's gone
+        stale = [k for k, d in s['diag'].items() if now - d.pop('t') > 5.0]
         for k in stale:
             del s['diag'][k]
         if 'io: mcu' not in s['diag']:
             s['io'] = None  # the bridge went quiet: show nothing rather than old numbers
-        if s['attitude'] and now - s['attitude']['t'] > 2.0:
-            s['attitude'] = None
         s['video'] = self.video
         s['max_v'], s['max_w'] = self.max_v, self.max_w
         return s
+
+    def late(self, sid, seq):
+        """True for a drive command overtaken by a later one from the same page: a slow link can
+        hold one back and deliver it after the stop."""
+        if not isinstance(sid, str) or not isinstance(seq, int):
+            return False
+        with self.lock:
+            if seq <= self.seq.get(sid[:32], -1):
+                return True
+            self.seq.pop(sid[:32], None)
+            self.seq[sid[:32]] = seq
+            while len(self.seq) > 32:
+                del self.seq[next(iter(self.seq))]
+        return False
 
     def drive(self, vx, vy, wz):
         def clamp(v):
@@ -453,7 +494,7 @@ ICONS = {'/icon.svg': 'image/svg+xml', '/icon-192.png': 'image/png', '/icon-512.
 
 def manifest(key):
     return {'name': 'V.E.C.T.O.R.', 'short_name': 'VECTOR', 'display': 'fullscreen', 'orientation': 'landscape',
-            'background_color': '#0a0d12', 'theme_color': '#0a0d12', 'start_url': '/' + (f'?key={key}' if key else ''),
+            'background_color': '#0a0d12', 'theme_color': '#0a0d12', 'start_url': '/' + (f'?key={quote(key, safe="")}' if key else ''),
             'icons': [{'src': '/icon-192.png', 'sizes': '192x192', 'type': 'image/png'},
                       {'src': '/icon-512.png', 'sizes': '512x512', 'type': 'image/png'},
                       {'src': '/icon.svg', 'sizes': 'any', 'type': 'image/svg+xml'}]}
@@ -461,6 +502,8 @@ def manifest(key):
 
 def handler(node, page, icons):
     class Handler(BaseHTTPRequestHandler):
+        timeout = 15  # s, or a phone that went away keeps its thread for good
+
         def log_message(self, *args):
             pass
 
@@ -524,11 +567,28 @@ def handler(node, page, icons):
                 return self.reply(200, node.jpeg, 'image/jpeg')
             self.reply(404, {'error': 'not found'})
 
+        def same_page(self):
+            """Another website open in the same browser can post here too, but not as JSON without
+            asking first, and it can't hide its Origin."""
+            origin = self.headers.get('Origin')
+            return (self.headers.get('Content-Type', '').split(';')[0].strip().lower() == 'application/json'
+                    and (not origin or urlparse(origin).netloc == self.headers.get('Host')))
+
         def do_POST(self):
             if not self.allowed():
                 return self.reply(403, {'error': 'key'})
+            if not self.same_page():
+                return self.reply(403, {'error': 'JSON from this page only'})
+            try:
+                self.post()
+            except (TypeError, ValueError, OverflowError):
+                self.reply(400, {'error': 'bad value'})
+
+        def post(self):
             try:
                 n = int(self.headers.get('Content-Length') or 0)
+                if not 0 <= n <= MAX_BODY:
+                    return self.reply(413, {'error': 'too long'})
                 body = json.loads(self.rfile.read(n) or b'{}')
             except (ValueError, json.JSONDecodeError):
                 return self.reply(400, {'error': 'bad json'})
@@ -537,6 +597,8 @@ def handler(node, page, icons):
             path = urlparse(self.path).path
             ok = True
             if path == '/api/cmd':
+                if node.late(body.get('sid'), body.get('seq')):
+                    return self.reply(200, {'ok': True, 'late': True})
                 node.drive(body.get('vx', 0), body.get('vy', 0), body.get('wz', 0))
             elif path == '/api/heartbeat':
                 node.hb_pub.publish(Empty())

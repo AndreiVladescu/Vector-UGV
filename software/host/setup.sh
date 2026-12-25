@@ -10,6 +10,7 @@
 #   CARRIER=true (default on a CM5) for the carrier: its CAN controller, the power board's shutdown lines and, as
 #   defaults, IO=/dev/ttyAMA2 (the IO MCU on UART2), ELRS=io, GNSS="", IMU=true.
 #   LIDAR_MODEL=lds02rr (default) or ld06 / ld19
+#   PAGE_KEY=...   the operator page then asks for ?key=... (letters and digits)
 #   DEMO=true: the operator page demo instead of the robot (no hardware needed)
 #   CAMERA_NETS=boxes=a.rpk,masks=b.rpk: the networks the operator page switches between (and off);
 #   default the YOLO11n detector and YOLO11n-seg from software/vision/export_imx.sh when installed.
@@ -26,7 +27,7 @@ REPO=$(cd "$(dirname "$0")/../.." && pwd)
 SAVED=/etc/vector.setup
 given=()
 for v in CARRIER CAN PROFILES CAMERA_WIDTH CAMERA_HEIGHT CAMERA_NET CAMERA_NETS GNSS NAV LINKS ELRS \
-         LTE_AT LTE LTE_APN LTE_BAUD LTE_PWRKEY IO LIDAR_MODEL IMU DEMO; do
+         LTE_AT LTE LTE_APN LTE_BAUD LTE_PWRKEY IO LIDAR_MODEL IMU PAGE_KEY DEMO; do
     if [[ -v $v ]]; then
         given+=("$v=${!v@Q}")
     elif [[ -f $SAVED ]] && line=$(grep "^$v=" "$SAVED"); then
@@ -102,6 +103,7 @@ ELRS_PORT=$ELRS
 LTE_AT_PORT=$LTE_AT
 IO_PORT=$IO
 LIDAR_MODEL=$LIDAR_MODEL
+PAGE_KEY=${PAGE_KEY:-}
 IMU=$IMU
 DEMO=$DEMO
 E

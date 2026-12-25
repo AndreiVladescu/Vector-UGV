@@ -29,10 +29,10 @@ def generate_test_description():
     return launch.LaunchDescription([page, launch_testing.actions.ReadyToTest()])
 
 
-def request(path, body=None, key='k'):
+def request(path, body=None, key='k', headers=None):
     url = BASE + path + (f'?key={key}' if key else '')
     data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, headers={'Content-Type': 'application/json'},
+    req = urllib.request.Request(url, data=data, headers={'Content-Type': 'application/json', **(headers or {})},
                                  method='POST' if body is not None else 'GET')
     try:
         with urllib.request.urlopen(req, timeout=2) as r:
@@ -89,6 +89,8 @@ class TestOperatorPage(unittest.TestCase):
         cls.gait = rclpy.create_node('gait_node')
         cls.gait.declare_parameter('gait', 'tripod')
         cls.gait.declare_parameter('body_z', 0.0)
+        cls.gait.declare_parameter('height_min', -0.005)
+        cls.gait.declare_parameter('height_max', 0.03)
         end = time.time() + 10
         while time.time() < end:
             try:
@@ -136,6 +138,32 @@ class TestOperatorPage(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn(b'VECTOR', body)
         self.assertEqual(request('/api/state', key='wrong')[0], 403)
+
+    def test_other_websites_cannot_post(self):
+        for h in ({'Content-Type': 'text/plain'}, {'Origin': 'http://example.org'}):
+            self.assertEqual(request('/api/estop', {'on': False}, headers=h)[0], 403, h)
+        self.assertEqual(request('/api/heartbeat', {}, headers={'Origin': BASE})[0], 200)
+
+    def test_bad_values(self):
+        for path, body in (('/api/mission', {'points': [1, 2]}), ('/api/height', {'step': 'up'}),
+                           ('/api/mission', {'points': 5})):
+            self.assertEqual(request(path, body)[0], 400, (path, body))
+
+    def test_a_late_drive_command_is_dropped(self):
+        self.cmd.clear()
+        for seq, vx in ((5, 1.0), (7, 0.0), (6, 1.0)):
+            self.assertEqual(request('/api/cmd', {'vx': vx, 'vy': 0, 'wz': 0, 'sid': 'a', 'seq': seq})[0], 200)
+            self.spin(0.1)
+        self.assertEqual([m.linear.x > 0 for m in self.cmd][:2], [True, False])
+        self.assertFalse(any(m.linear.x > 0 for m in self.cmd[1:]))
+
+    def test_old_values_disappear(self):
+        for _ in range(5):
+            self.battery.publish(BatteryState(voltage=15.2, current=-2.0, percentage=0.64))
+            self.spin(0.1)
+        self.assertIsNotNone(json.loads(request('/api/state')[1])['battery'])
+        self.spin(3.3)
+        self.assertIsNone(json.loads(request('/api/state')[1])['battery'])
 
     def test_state_follows_ros(self):
         for _ in range(20):

@@ -75,6 +75,7 @@
   .banner.show { display: flex; }
   #estopBanner { background: rgba(216, 17, 31, .9); box-shadow: 0 0 40px rgba(255, 77, 90, .5); letter-spacing: .1em; }
   #estopBanner button { background: #fff; color: #b0101c; border: 0; border-radius: 10px; padding: 8px 14px; font-weight: 800; }
+  #offBanner { background: rgba(141, 151, 168, .95); color: #0a0d12; }
   #lostBanner { background: rgba(245, 184, 61, .92); color: #231800; }
 
   /* bottom docks */
@@ -301,6 +302,7 @@
     <button id="estop" title="emergency stop">STOP</button>
   </header>
   <div class="banner" id="estopBanner">E-STOP ENGAGED <button id="release">Release</button></div>
+  <div class="banner" id="offBanner">No connection to the robot. What you see is old.</div>
   <div class="banner" id="lostBanner">No radio or operator: the robot sat down. Press Wake when ready.</div>
 </div>
 
@@ -442,6 +444,46 @@ async function post(p, body, say) {
     return r.ok;
   } catch (e) { if (say) toast('Robot unreachable', true); return false; }
 }
+// One drive command on its way at a time, always the latest: on a slow link they'd queue up in the
+// browser otherwise and the robot would walk on after the stick is let go. A stop drops the one
+// that's out and goes at once; the robot ignores a command that arrives after a later one (seq).
+const sid = Math.random().toString(36).slice(2);
+let cmdSeq = 0, cmdOut = null, cmdNext = null;
+async function sendCmd(c) {
+  if (cmdOut) { cmdNext = c; return; }
+  const ctl = cmdOut = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 500);
+  try {
+    await fetch(api('cmd'), {method: 'POST', headers: {'Content-Type': 'application/json'}, signal: ctl.signal,
+      body: JSON.stringify({...c, sid, seq: cmdSeq++})});
+  } catch (e) { /* late or unreachable: the robot stops by itself after 0.4 s */ }
+  clearTimeout(timer);
+  if (cmdOut !== ctl) return;  // a stop took over
+  cmdOut = null;
+  if (cmdNext) { const n = cmdNext; cmdNext = null; sendCmd(n); }
+}
+function stopCmd() {
+  if (cmdOut) { const c = cmdOut; cmdOut = null; c.abort(); }
+  cmdNext = null;
+  sendCmd({vx: 0, vy: 0, wz: 0});
+}
+// the e-stop keeps trying for 10 s, and says when it didn't get through
+let estopTry = 0;
+async function sendEstop() {
+  const mine = ++estopTry;
+  for (let i = 0; i < 10 && mine === estopTry; i++) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 1000), t0 = Date.now();
+    try {
+      const r = await fetch(api('estop'), {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: '{"on": true}', signal: ctl.signal});
+      if (r.ok) { clearTimeout(timer); return toast('E-stop engaged'); }
+    } catch (e) { /* again */ }
+    clearTimeout(timer);
+    toast('E-stop not through yet, trying again', true);
+    await new Promise(r => setTimeout(r, Math.max(0, 1000 - (Date.now() - t0))));
+  }
+  if (mine === estopTry) toast('E-STOP DID NOT GET THROUGH: use the button on the robot', true);
+}
 let toastTimer;
 function toast(text, bad) {
   const t = $('toast');
@@ -514,8 +556,9 @@ $('cancel').onclick = () => post('cancel', {}, 'Mission stopped');
 // home lives on the robot (link_manager walks back to it if every link is lost); the first
 // GNSS fix sets it unless it's set here
 $('setHome').onclick = () => {
-  if (!lastFix) return toast('No GNSS fix yet', true);
-  post('home', {lat: lastFix[0], lon: lastFix[1]}, 'Home set here: the robot walks back here if it loses every link');
+  const f = lastState && lastState.fix;  // where it is now, not where it last had a fix
+  if (offline || !f || f.lat == null || f.status < 0) return toast('No GNSS fix now', true);
+  post('home', {lat: f.lat, lon: f.lon}, 'Home set here: the robot walks back here if it loses every link');
 };
 $('goHome').onclick = async () => {
   const home = lastState && lastState.home;
@@ -545,7 +588,7 @@ function fromEvent(e) {
 }
 stick.addEventListener('pointerdown', e => { setCruise(null); held = true; stick.classList.add('held'); stick.setPointerCapture(e.pointerId); fromEvent(e); });
 stick.addEventListener('pointermove', e => { if (held) fromEvent(e); });
-const release = () => { held = false; stick.classList.remove('held'); sx = sy = 0; moveKnob(0, 0); post('cmd', {vx: 0, vy: 0, wz: 0}); };
+const release = () => { held = false; stick.classList.remove('held'); sx = sy = 0; moveKnob(0, 0); stopCmd(); };
 stick.addEventListener('pointerup', release);
 stick.addEventListener('pointercancel', release);
 
@@ -553,7 +596,7 @@ function setCruise(c) {
   const was = cruise;
   cruise = c === 'stop' ? null : c;
   document.querySelectorAll('#cruise button').forEach(b => b.classList.toggle('on', b.dataset.c === cruise));
-  if (was && !cruise) post('cmd', {vx: 0, vy: 0, wz: 0});
+  if (was && !cruise) stopCmd();
 }
 document.querySelectorAll('#cruise button').forEach(b => b.onclick = () => setCruise(b.dataset.c === cruise ? 'stop' : b.dataset.c));
 
@@ -565,14 +608,14 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => {
   const k = e.key.toLowerCase();
-  if (keys[k]) { delete keys[k]; if (!Object.keys(keys).length) post('cmd', {vx: 0, vy: 0, wz: 0}); }
+  if (keys[k]) { delete keys[k]; if (!Object.keys(keys).length) stopCmd(); }
 });
 
 // a hidden or unfocused page loses key-ups and pointer-ups: stop everything rather than drive blind
 function stopAll() {
   const moving = held || cruise || Object.keys(keys).length;
   keys = {};
-  if (held) release(); else if (moving) post('cmd', {vx: 0, vy: 0, wz: 0});
+  if (held) release(); else if (moving) stopCmd();
   if (cruise) setCruise('stop');
 }
 addEventListener('blur', stopAll);
@@ -587,7 +630,7 @@ setInterval(() => {
   else if (cruise) { fwd = {fwd: CRUISE, back: -CRUISE}[cruise] || 0; turn = {left: CRUISE, right: -CRUISE}[cruise] || 0; }
   else return;
   fwd *= speed; turn *= speed;
-  post('cmd', {vx: fwd, vy: side ? turn : 0, wz: side ? 0 : turn});
+  sendCmd({vx: fwd, vy: side ? turn : 0, wz: side ? 0 : turn});
 }, 100);
 
 // a short buzz on every button, where the phone can
@@ -626,11 +669,11 @@ $('down').onclick = () => param('height', {step: -1}, 'Body down');
 document.querySelectorAll('#gaitSeg button').forEach(b => b.onclick = () => param('gait', {name: b.dataset.g}, 'Gait: ' + b.dataset.g));
 setInterval(() => { if (document.visibilityState === 'visible') post('heartbeat'); }, 1000);
 
-$('sit').onclick = () => { setCruise('stop'); post('sentinel', {}, 'Sitting down'); };
+$('sit').onclick = () => { stopAll(); post('sentinel', {}, 'Sitting down'); };
 $('wake').onclick = () => post('wake', {}, 'Waking up');
 let estopOn = false;
-$('estop').onclick = () => { setCruise('stop'); post('estop', {on: true}, 'E-stop engaged'); };
-$('release').onclick = () => { if (confirm('Release the e-stop? Wake the robot afterwards.')) post('estop', {on: false}, 'E-stop released'); };
+$('estop').onclick = () => { stopAll(); stopCmd(); sendEstop(); };
+$('release').onclick = () => { if (confirm('Release the e-stop? Wake the robot afterwards.')) { estopTry++; post('estop', {on: false}, 'E-stop released'); } };
 
 // ---- top-down robot: legs from the real joint angles, the floor sliding under it, footprints,
 // the path ahead as backup-camera guide lines, parking-sensor rings around it ----
@@ -1603,16 +1646,26 @@ function drawOverlay() {
 }
 requestAnimationFrame(drawOverlay);
 
+let offline = false, lastAnswer = Date.now();
+function setOffline(off) {
+  if (off === offline) return;
+  offline = off;
+  $('offBanner').classList.toggle('show', off);
+  if (off) { $('ping').textContent = 'offline'; $('ping').style.color = COL.err; }
+}
+setInterval(() => setOffline(Date.now() - lastAnswer > 2000), 250);
 async function poll() {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 3000);
   try {
     const t0 = performance.now();
-    const r = await fetch(api('state'));
+    const r = await fetch(api('state'), {signal: ctl.signal});
     const ms = Math.round(performance.now() - t0);
     $('ping').textContent = ms + ' ms';
     lastPing = ms;
     $('ping').style.color = ms < 150 ? '' : ms < 400 ? COL.warn : COL.err;
     if (r.ok) {
       const s = await r.json();
+      lastAnswer = Date.now();
       const v = $('video');  // a stream that stopped can stay 'connected' for half a minute: watch the frames
       if (v.currentTime !== lastVideoTime) { lastVideoTime = v.currentTime; lastVideoMove = Date.now(); }
       else if (videoUp && document.visibilityState === 'visible' && Date.now() - lastVideoMove > 3000) {
@@ -1625,7 +1678,8 @@ async function poll() {
       }
       render(s);
     }
-  } catch (e) { /* robot unreachable: keep the last state */ }
+  } catch (e) { /* unreachable: the banner says so */ }
+  clearTimeout(timer);
   setTimeout(poll, 250);
 }
 poll();
