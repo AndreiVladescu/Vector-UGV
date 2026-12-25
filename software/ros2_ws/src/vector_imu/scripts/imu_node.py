@@ -7,11 +7,13 @@ covariance says so.
 The gyro bias is averaged over the first bias_s seconds (keep the robot still). imu_axes and
 mag_axes map the chips' axes onto base_link, e.g. "-y,x,z" for a chip turned 90 degrees.
 imu/calibrate_mag (Trigger): turn the robot through every orientation for cal_s seconds; the
-hard- and soft-iron correction lands in mag_offset / mag_scale (logged, for the yaml).
+hard- and soft-iron correction lands in mag_offset / mag_scale and is kept in calibration_file.
 bus:=sim runs on simulated chips, turning at sim_turn rad/s about z, or with the legs'
 odometry (odom/legs) when that is published, so the demo's heading follows the driving.
 """
+import json
 import math
+import os
 import time
 
 import rclpy
@@ -44,8 +46,10 @@ class ImuNode(Node):
         self.frame = p('frame_id', 'base_link')
         self.rate = p('rate', 100.0)
         self.imu_axes, self.mag_axes = axes_map(p('imu_axes', 'x,y,z')), axes_map(p('mag_axes', 'x,y,z'))
-        self.declare_parameter('mag_offset', [0.0, 0.0, 0.0])
-        self.declare_parameter('mag_scale', [1.0, 1.0, 1.0])
+        self.cal_file = os.path.expanduser(p('calibration_file', '~/.ros/state/compass.json'))
+        saved = self.load_calibration()
+        self.declare_parameter('mag_offset', saved.get('mag_offset', [0.0, 0.0, 0.0]))
+        self.declare_parameter('mag_scale', saved.get('mag_scale', [1.0, 1.0, 1.0]))
         self.fusion = fusion.Fusion(gain=p('gain', 1.0), declination=math.radians(p('declination_deg', 6.0)))
         self.bias_s, self.cal_s = p('bias_s', 2.0), p('cal_s', 30.0)
         self.sim_turn = p('sim_turn', 0.0)
@@ -177,6 +181,28 @@ class ImuNode(Node):
         self.set_parameters([Parameter('mag_offset', value=off), Parameter('mag_scale', value=scale)])
         self.get_logger().info(f'compass calibration: mag_offset: [{", ".join(f"{o:.3e}" for o in off)}], '
                                f'mag_scale: [{", ".join(f"{s:.3f}" for s in scale)}]')
+
+        try:
+            os.makedirs(os.path.dirname(self.cal_file) or '.', exist_ok=True)
+            with open(self.cal_file, 'w') as f:
+                json.dump({'mag_offset': off, 'mag_scale': scale}, f)
+        except OSError as e:
+            self.get_logger().error(f'compass calibration not saved: {e}')
+
+    def load_calibration(self):
+        try:
+            with open(self.cal_file) as f:
+                d = json.load(f)
+            cal = {k: [float(v) for v in d[k]] for k in ('mag_offset', 'mag_scale')}
+            if any(len(v) != 3 for v in cal.values()):
+                raise ValueError('three numbers each')
+        except FileNotFoundError:
+            return {}
+        except (OSError, ValueError, TypeError, KeyError) as e:
+            self.get_logger().error(f'{self.cal_file} ignored: {e}')
+            return {}
+        self.get_logger().info(f'compass calibration from {self.cal_file}')
+        return cal
 
     def report(self):
         arr = DiagnosticArray()

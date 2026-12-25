@@ -33,8 +33,8 @@ services:
       - DEMO_GNSS_SCALE=${DEMO_GNSS_SCALE:-20}
     # UARTs (GNSS, ELRS: ttyAMA*, major 204), the nose board's I2C (i2c-*, 89) and the LTE
     # modem's AT port (ttyUSB*, 188), without failing when they aren't there
-    # the black box's bags stay on the host: /var/lib/vector/blackbox
-    volumes: [/dev:/dev, /var/lib/vector/blackbox:/root/.ros/blackbox, /run/vector:/run/vector:ro]
+    # the black box's bags and the compass calibration stay on the host, in /var/lib/vector
+    volumes: [/dev:/dev, /var/lib/vector/blackbox:/root/.ros/blackbox, /var/lib/vector/state:/root/.ros/state, /run/vector:/run/vector:ro]
     device_cgroup_rules: ['c 204:* rmw', 'c 89:* rmw', 'c 188:* rmw']
     # DEMO=true: the operator page demo instead (mock legs, simulated IO MCU and IMU), see software/README.md
     command: >

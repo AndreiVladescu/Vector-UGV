@@ -90,6 +90,7 @@ class Fusion:
 
     def __init__(self, gain=1.0, declination=0.0):
         self.q = None
+        self.north = False  # a compass reading has set the yaw
         self.gain = gain
         self.declination = declination  # rad, east positive: true north from magnetic north
 
@@ -120,6 +121,7 @@ class Fusion:
         if self.q is None:
             if trust:
                 self.q = self.measured(accel, mag) or self.q
+                self.north = self.q is not None and mag is not None
             if self.q is None:
                 self.q = (1.0, 0.0, 0.0, 0.0)
             return self.q
@@ -128,6 +130,8 @@ class Fusion:
             self.q = qnorm(qmul(self.q, from_axis_angle(tuple(c / w for c in gyro), w * dt)))
         if trust:
             m = self.measured(accel, mag)
-            if m is not None:
+            if m is not None and mag is not None and not self.north:
+                self.q, self.north = m, True  # the first compass reading: straight there, the yaw was a guess
+            elif m is not None:
                 self.q = qnorm(slerp(self.q, m, min(1.0, self.gain * dt)))
         return self.q

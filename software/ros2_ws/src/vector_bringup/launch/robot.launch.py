@@ -115,7 +115,8 @@ def generate_launch_description():
             package='vector_imu',
             executable='imu_node.py',
             name='imu',
-            parameters=[{'bus': LaunchConfiguration('imu_bus')}],
+            parameters=[os.path.join(get_package_share_directory('vector_imu'), 'config', 'imu.yaml'),
+                        {'bus': LaunchConfiguration('imu_bus')}],
             condition=IfCondition(LaunchConfiguration('imu'))),
 
         IncludeLaunchDescription(

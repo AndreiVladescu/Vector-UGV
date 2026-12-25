@@ -91,3 +91,11 @@ def test_shaking_is_ignored():
     fu.update((0, 0, 0), (0, 0, G), body(q, FIELD_ENU), 0.01)
     est = fu.update((0, 0, 0), (15.0, 0, G), body(q, FIELD_ENU), 0.01)  # 1.8 g sideways kick
     assert angle_between(est, q) < 1e-9
+
+
+def test_compass_a_little_late_sets_the_yaw_at_once():
+    fu = f.Fusion()
+    q = pose(0.1, -0.05, math.pi)  # facing west
+    fu.update((0, 0, 0), body(q, (0, 0, G)), None, 0.01)
+    est = fu.update((0, 0, 0), body(q, (0, 0, G)), body(q, FIELD_ENU), 0.01)
+    assert angle_between(est, q) < 1e-6

@@ -1,0 +1,9 @@
+# How the chips sit in the robot. imu_axes: LSM6DSV16X on the carrier, mag_axes: MMC5983MA on
+# the nose board; which chip axis points along base_link's x, y, z ("-y,x,z": turned 90 degrees).
+# The compass's hard- and soft-iron correction isn't here: imu/calibrate_mag keeps it in
+# ~/.ros/state/compass.json.
+imu:
+  ros__parameters:
+    imu_axes: "x,y,z"
+    mag_axes: "x,y,z"
+    declination_deg: 6.0   # Bucharest, east positive
