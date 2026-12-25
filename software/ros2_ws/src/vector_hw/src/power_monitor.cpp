@@ -18,6 +18,7 @@
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/battery_state.hpp"
 #include "std_msgs/msg/bool.hpp"
+#include "std_msgs/msg/string.hpp"
 #include "std_srvs/srv/trigger.hpp"
 #include "vector_hw/protocol.hpp"
 #include "vector_hw/socketcan.hpp"
@@ -43,6 +44,12 @@ public:
     diag_pub_ = create_publisher<diagnostic_msgs::msg::DiagnosticArray>("/diagnostics", 10);
     estop_pub_ = create_publisher<std_msgs::msg::Bool>("power/estop", rclcpp::QoS(1).transient_local());
     sentinel_ = create_client<Trigger>("gait_node/sentinel");
+    mode_sub_ = create_subscription<std_msgs::msg::String>("gait_node/mode", rclcpp::QoS(1).transient_local(),
+      [this](std_msgs::msg::String::SharedPtr m) {
+        if (m->data == "stopping" || m->data == "spreading" || m->data == "lowering" || m->data == "sentinel") {
+          want_down_ = false;  // on its way or down already
+        }
+      });
 
     shutdown_srv_ = create_service<Trigger>("power/shutdown",
       [this](std::shared_ptr<rclcpp::Service<Trigger>> srv, std::shared_ptr<rmw_request_id_t> id,
@@ -55,7 +62,7 @@ public:
         });
       });
 
-    poll_timer_ = create_wall_timer(5ms, [this] {poll(); retry();});
+    poll_timer_ = create_wall_timer(5ms, [this] {poll(); retry(); try_down();});
     report_timer_ = create_wall_timer(500ms, [this] {report();});
     RCLCPP_INFO(get_logger(), "watching the power board on %s", ifname.c_str());
   }
@@ -142,9 +149,25 @@ private:
   void sit_down(const char * why)
   {
     RCLCPP_WARN(get_logger(), "%s: sitting down", why);
-    if (sentinel_->service_is_ready()) {
-      sentinel_->async_send_request(std::make_shared<Trigger::Request>());
+    want_down_ = true;
+    down_try_ = {};
+    try_down();
+  }
+
+  // Again every second until gait_node does it: it may not be up yet, and it refuses while it's
+  // still standing up.
+  void try_down()
+  {
+    if (!want_down_ || Clock::now() - down_try_ < 1s || !sentinel_->service_is_ready()) {
+      return;
     }
+    down_try_ = Clock::now();
+    sentinel_->async_send_request(std::make_shared<Trigger::Request>(),
+      [this](rclcpp::Client<Trigger>::SharedFuture f) {
+        if (f.get()->success) {
+          want_down_ = false;
+        }
+      });
   }
 
   void on_state(const can::PowerState & s)
@@ -322,6 +345,9 @@ private:
   rclcpp::Publisher<diagnostic_msgs::msg::DiagnosticArray>::SharedPtr diag_pub_;
   rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr estop_pub_;
   rclcpp::Client<Trigger>::SharedPtr sentinel_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr mode_sub_;
+  bool want_down_ = false;  // sit_down() asked for and not done yet
+  Clock::time_point down_try_{};
   rclcpp::Service<Trigger>::SharedPtr shutdown_srv_;
   rclcpp::TimerBase::SharedPtr poll_timer_, report_timer_;
 };
