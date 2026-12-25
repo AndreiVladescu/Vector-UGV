@@ -3,8 +3,10 @@
 SIM, APN, registration. Runs before every dial (vector-lte.service); exits 0 when the modem is
 registered, non-zero otherwise, so systemd tries again.
 
-- Wakes the modem: SLEEP (GPIO27, the module's DTR) low, and if nothing answers at either speed,
-  a PWRKEY pulse (GPIO17 through 1k, 1.2 s, then released) and up to 20 s for it to boot.
+- Wakes the modem: SLEEP (GPIO27, the module's DTR) low. If nothing answers, it may still be in
+  data mode (the CM5 was reset mid-call) or at another speed: +++ and AT at every common speed.
+  Then a PWRKEY pulse (GPIO17 through 1k, 1.2 s, then released) and up to 20 s for it to boot;
+  then a 3 s one, which switches a stuck module off, and on again.
 - Sets the UART: the board has no RTS/CTS, so no flow control; AT+IPR to --baud when it still
   answers at its factory 115200.
 - Checks the SIM, sets the APN on context 1 and waits up to --register-s for the network.
@@ -24,6 +26,7 @@ import time
 import tty
 
 FACTORY_BAUD = 115200
+SCAN = (921600, 460800, 230400, 115200, 57600, 9600)
 
 
 class Modem:
@@ -150,6 +153,20 @@ def find(m, bauds, wait_s):
             return None
 
 
+def escape(m, bauds, guard_s):
+    """Out of PPP data mode: +++ with silence around it, at each speed. -> the speed, or None."""
+    for b in bauds:
+        m.set_baud(b)
+        time.sleep(guard_s)
+        os.write(m.fd, b'+++')
+        time.sleep(guard_s)
+        os.write(m.fd, b'\r')  # in command mode +++ was the start of a line: end it
+        time.sleep(0.1)
+        if m.at('ATH', 0.5)[0] or answers(m, b, 1):
+            return b
+    return None
+
+
 def run(a, log=print):
     gpio = Gpio(a.pinctrl, a.dry_gpio)
     status = dict(state='starting', dbm=None, operator=None, act=None, error=None)
@@ -168,12 +185,24 @@ def run(a, log=print):
     except OSError as e:
         return fail(f'{a.port}: {e}')
     try:
+        def pulse(s):
+            gpio.set(a.pwrkey, 'op', 'dl' if a.pwrkey_active == 'low' else 'dh')
+            time.sleep(s)
+            gpio.set(a.pwrkey, 'ip', 'pn')  # released: the board's own pull holds it
+
         found = find(m, bauds, 0)
+        if found is None:
+            log('modem silent: trying to leave data mode, and other speeds')
+            found = escape(m, bauds + [b for b in SCAN if b not in bauds], a.guard_s)
         if found is None and a.pwrkey is not None:
             log('modem silent: PWRKEY pulse')
-            gpio.set(a.pwrkey, 'op', 'dl' if a.pwrkey_active == 'low' else 'dh')
-            time.sleep(a.pulse_s)
-            gpio.set(a.pwrkey, 'ip', 'pn')  # released: the board's own pull holds it
+            pulse(a.pulse_s)
+            found = find(m, bauds, a.boot_s)
+        if found is None and a.pwrkey is not None:
+            log('modem still silent: switching it off and on')
+            pulse(a.off_s)
+            time.sleep(a.off_s)
+            pulse(a.pulse_s)
             found = find(m, bauds, a.boot_s)
         if found is None:
             return fail(f'no answer on {a.port} at {", ".join(map(str, bauds))} baud')
@@ -232,6 +261,8 @@ def args(argv=None):
     p.add_argument('--register-s', type=float, default=90)
     p.add_argument('--boot-s', type=float, default=20)
     p.add_argument('--pulse-s', type=float, default=1.2)
+    p.add_argument('--off-s', type=float, default=3.0, help='PWRKEY pulse that switches the module off (at least 2.5 s)')
+    p.add_argument('--guard-s', type=float, default=1.1, help='silence before and after +++')
     p.add_argument('--poll-s', type=float, default=2)
     p.add_argument('--pinctrl', default='pinctrl')
     p.add_argument('--dry-gpio', action='store_true', help='print the GPIO commands instead')
