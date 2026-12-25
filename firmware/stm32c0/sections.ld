@@ -21,6 +21,7 @@ SECTIONS
   .rodata :
   {
     . = ALIGN(4);
+    KEEP(*(.image_tag))
     *(.rodata) *(.rodata*)
     . = ALIGN(4);
   } >FLASH

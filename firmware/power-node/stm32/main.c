@@ -15,6 +15,8 @@
 static FDCAN_HandleTypeDef hcan;
 static IWDG_HandleTypeDef hiwdg;
 static I2C_HandleTypeDef hi2c;
+MCU_IMAGE("power");
+
 static struct power power;
 static uint32_t can_tx_dropped, can_bus_off;
 static struct can_frame_t txq[TXQ_LEN];

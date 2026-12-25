@@ -33,4 +33,7 @@ bool mcu_can_recv(FDCAN_HandleTypeDef *h, struct can_frame_t *f);
 bool mcu_can_recover(FDCAN_HandleTypeDef *h);
 #endif
 
+/* which node an image is for: leg_config.py checks it before flashing over CAN */
+#define MCU_IMAGE(node) const char image_tag[] __attribute__((section(".image_tag"), used)) = "VECTOR image: " node
+
 #endif

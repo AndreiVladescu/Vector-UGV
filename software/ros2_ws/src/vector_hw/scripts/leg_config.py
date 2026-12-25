@@ -402,6 +402,9 @@ def flash_leg(bus, name, image):
 
 def cmd_flash(bus, args):
     image = open(args.image, 'rb').read()
+    tag, want = re.search(rb'VECTOR image: (\w+)', image), 'power' if args.leg == 'power' else 'leg'
+    if not tag or tag[1].decode() != want:
+        sys.exit(f'{args.image} is {"for the " + tag[1].decode() if tag else "no application"} image, not a {want} one')
     failed = []
     for name in (LEGS if args.leg == 'all' else [args.leg]):
         try:

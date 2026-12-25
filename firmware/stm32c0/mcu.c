@@ -62,6 +62,7 @@ void mcu_clocks(void)
         .AHBCLKDivider = RCC_HCLK_DIV1,
         .APB1CLKDivider = RCC_APB1_DIV1,
     };
+    __HAL_FLASH_SET_LATENCY(FLASH_LATENCY_1); /* OscConfig already goes to 48 MHz; no wait state is for 24 */
     if (HAL_RCC_OscConfig(&osc) != HAL_OK || HAL_RCC_ClockConfig(&clk, FLASH_LATENCY_1) != HAL_OK)
         mcu_fail();
 #ifndef MCU_NO_HSE
