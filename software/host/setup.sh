@@ -2,7 +2,8 @@
 # Host setup for the robot (CM5) and the Pi 5 test box, Pi OS. Idempotent: rerun after changes.
 #   sudo software/host/setup.sh                  # can0 (real bus), stack + vision
 #   sudo CAN=vcan0 PROFILES=sim,vision software/host/setup.sh   # test box: simulated legs
-#   GNSS=/dev/ttyAMA0 (default; "" = none), NAV=true for the EKFs and the waypoint follower
+#   GNSS=/dev/ttyAMA0 (default; "" = none), NAV=true for the EKFs and the waypoint follower,
+#   SLAM=true with it: lidar SLAM and goals on its map instead of GNSS
 #   LINKS=true (default with can0) for the link manager; ELRS=/dev/ttyAMA2 (UART2, default;
 #   "" = none); LTE_AT=/dev/ttyUSB2 for a USB modem's signal ("" = default, don't ask it)
 #   LTE=/dev/ttyAMA4: the A7670E plug-in board over PPP (on the carrier), with LTE_APN=<apn>
@@ -26,7 +27,7 @@ set -euo pipefail
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 SAVED=/etc/vector.setup
 given=()
-for v in CARRIER CAN PROFILES CAMERA_WIDTH CAMERA_HEIGHT CAMERA_HFOV CAMERA_NET CAMERA_NETS GNSS NAV LINKS ELRS \
+for v in CARRIER CAN PROFILES CAMERA_WIDTH CAMERA_HEIGHT CAMERA_HFOV CAMERA_NET CAMERA_NETS GNSS NAV SLAM LINKS ELRS \
          LTE_AT LTE LTE_APN LTE_BAUD LTE_PWRKEY IO LIDAR_MODEL IMU PAGE_KEY DEMO; do
     if [[ -v $v ]]; then
         given+=("$v=${!v@Q}")
@@ -52,6 +53,7 @@ CAMERA_HFOV=${CAMERA_HFOV:-66.0}
 USER_NAME=${SUDO_USER:-pi}
 GNSS=${GNSS-/dev/ttyAMA0}
 NAV=${NAV:-false}
+SLAM=${SLAM:-false}
 LINKS=${LINKS:-$([[ $CAN == can0 ]] && echo true || echo false)}
 ELRS=${ELRS-/dev/ttyAMA2}
 LTE_AT=${LTE_AT:-}
@@ -100,6 +102,7 @@ CAMERA_NET=$CAMERA_NET
 CAMERA_NETS=$CAMERA_NETS
 GNSS_PORT=$GNSS
 NAV=$NAV
+SLAM=$SLAM
 LINKS=$LINKS
 ELRS_PORT=$ELRS
 LTE_AT_PORT=$LTE_AT
@@ -370,4 +373,4 @@ if docker image inspect vector >/dev/null 2>&1; then
 else
     echo "no vector image yet: build it, then systemctl start vector-stack"
 fi
-echo "done: CAN=$CAN, profiles=$PROFILES, GNSS=${GNSS:-none}, nav=$NAV, links=$LINKS, ELRS=${ELRS:-none}, IO=${IO:-none}, LTE=${LTE:-none}, IMU=$IMU, carrier=$CARRIER, demo=$DEMO; status: systemctl status vector-stack"
+echo "done: CAN=$CAN, profiles=$PROFILES, GNSS=${GNSS:-none}, nav=$NAV, slam=$SLAM, links=$LINKS, ELRS=${ELRS:-none}, IO=${IO:-none}, LTE=${LTE:-none}, IMU=$IMU, carrier=$CARRIER, demo=$DEMO; status: systemctl status vector-stack"
