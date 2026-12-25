@@ -26,6 +26,12 @@ def test_a_fluke_needs_two_frames_a_sure_one_shows_at_once():
     assert len(t.update(*frame((100, 100, 200, 200, 0.8, 0)))[0]) == 1
 
 
+def test_two_flukes_apart_are_not_an_object():
+    t = Tracker()
+    for det in ([(100, 100, 200, 200, 0.4, 0)], [], [], [(100, 100, 200, 200, 0.4, 0)]):
+        assert len(t.update(*frame(*det))[0]) == 0
+
+
 def test_a_missed_object_is_held_then_dropped():
     t = Tracker(hold=3)
     t.update(*frame((100, 100, 200, 200, 0.8, 0)))

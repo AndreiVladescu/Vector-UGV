@@ -12,10 +12,11 @@ to the .rpk as <name>.txt.
 Serves raw I420 frames on tcp://127.0.0.1:PORT to one reader at a time, like
 `rpicam-vid --codec yuv420 --listen`, and before each frame sends what the sensor found in it as
 one UDP datagram of JSON:
-  {"seq": n, "w": W, "h": H, "new": bool, "net": name, "nets": [names], "loading": bool,
+  {"seq": n, "w": W, "h": H, "result": n, "net": name, "nets": [names], "loading": bool,
    "dets": [[x1, y1, x2, y2, score, label], ...],
    "masks": {"rect": [x, y, w, h], "shape": [mh, mw], "objs": [[cx1, cy1, cx2, cy2, base64], ...]}}
-in frame pixels. "masks" (segmentation only) holds each object's soft mask (probability x 255,
+in frame pixels. "result" counts the network's results: a frame without a new one repeats the last,
+for up to STALE_S. "masks" (segmentation only) holds each object's soft mask (probability x 255,
 uint8) on the network's prototype grid (mh x mw over rect in the frame), cropped to the cells
 around its box, in the order of dets: the reader scales it up and thresholds it at full size, so
 the outline stays smooth. Masks stop where the datagram would pass MAX_MASK_BYTES; those objects
@@ -25,7 +26,8 @@ takes 1-2 minutes the first time, a few seconds after that.
 With --nets the operator page can switch networks, or to "off" (video only, no detections):
 {"net": name} on the control port stops the camera, loads that network and starts again, in
 seconds once the camera has it cached ("loading" is true until its first result). The choice is
-kept in --state for the next start. The IMX500 takes inputs up to 640 wide: a 768 or 960 wide
+kept in --state for the next start, once the camera has given a frame with it; a network that won't
+load leaves the video on without one. The IMX500 takes inputs up to 640 wide: a 768 or 960 wide
 network loads and then gives no results (logged after 10 minutes).
 
 The frame's shape picks a band of the sensor, centred, as wide as it can be (all 4056 columns for
@@ -47,6 +49,8 @@ from picamera2.devices import IMX500
 
 MODELS = '/usr/share/imx500-models'
 OFF = 'off'  # the switch's choice of no network
+STALE_S = 0.5  # s without a network result before its detections go
+LOAD_S, FRAME_S = 600, 10  # s without a frame before giving up: while a network loads, and after
 SENSOR = (4056, 3040)  # full resolution, the inference ROI's coordinates
 MAX_MASK_BYTES = 48000  # base64 of all masks: a UDP datagram holds 65507 bytes
 
@@ -149,6 +153,24 @@ class Control(threading.Thread):
                 self.want = name
 
 
+def next_request(cam, timeout):
+    """The next frame. A camera that stops sending would hang here for good: end, systemd starts us again."""
+    try:
+        return cam.capture_request(wait=False).get_result(timeout=timeout)
+    except TimeoutError:
+        print(f'no frame from the camera for {timeout:.0f} s: restarting', flush=True)
+        os._exit(1)
+
+
+def save_choice(path, name):
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w') as f:
+            f.write(name + '\n')
+    except OSError:
+        pass
+
+
 def run_network(a, name, nets, server, udp, dest, control):
     """Load nets[name] onto the sensor and serve frames and detections until another network is asked for."""
     rpk = nets[name]
@@ -177,11 +199,12 @@ def run_network(a, name, nets, server, udp, dest, control):
         sx, sy = ox + roi[0] + np.asarray(nx) * roi[2], oy + roi[1] + np.asarray(ny) * roi[3]
         return (sx - sc[0]) * a.width / sc[2], (sy - sc[1]) * a.height / sc[3]
 
-    seq, dets, mask = 0, [], None
+    seq, dets, mask, results, result_t = 0, [], None, 0, 0.0
     t0, first, warned = time.monotonic(), imx is None, False
     try:
         while control is None or control.want in (None, name):
-            req = cam.capture_request()
+            # the first frame waits for the network to be uploaded
+            req = next_request(cam, FRAME_S if seq else LOAD_S)
             try:
                 md = req.get_metadata()
                 sc = md['ScalerCrop']
@@ -192,8 +215,10 @@ def run_network(a, name, nets, server, udp, dest, control):
                 elif out is None and not first and not warned and time.monotonic() - t0 > 600:
                     warned = True  # a network the sensor won't run (too big) loads and then stays silent
                     print('no network result in 10 minutes: is the network too big for the sensor?', flush=True)
+                if out is None and dets and time.monotonic() - result_t > STALE_S:
+                    dets, mask, results = [], None, results + 1
                 if out is not None:  # no new result for this frame: the last one still stands
-                    dets, mask = [], None
+                    dets, mask, results, result_t = [], None, results + 1, time.monotonic()
                     if len(out) == 5:  # YOLO seg: boxes xyxy in input pixels, scores, labels, coefficients, protos
                         keep = out[1][0] >= a.conf
                         boxes, scores, classes = out[0][0][keep], out[1][0][keep], out[2][0][keep]
@@ -218,7 +243,7 @@ def run_network(a, name, nets, server, udp, dest, control):
                         c = int(c)
                         dets.append([round(float(x1), 1), round(float(y1), 1), round(float(x2), 1),
                                      round(float(y2), 1), round(float(s), 3), labels[c] if c < len(labels) else str(c)])
-                msg = {'seq': seq, 'w': a.width, 'h': a.height, 'dets': dets, 'new': out is not None,
+                msg = {'seq': seq, 'w': a.width, 'h': a.height, 'dets': dets, 'result': results,
                        'net': name, 'nets': list(nets), 'loading': not first}
                 if mask:
                     msg['masks'] = mask
@@ -228,6 +253,8 @@ def run_network(a, name, nets, server, udp, dest, control):
                 req.release()
             server.send(frame)
             seq += 1
+            if seq == 1:
+                save_choice(a.state, name)
     finally:
         cam.stop()
         cam.close()
@@ -272,14 +299,15 @@ def main():
     print(f'frames on :{a.port}, detections to {a.dets}, switching on {a.control} between {", ".join(nets)}',
           flush=True)
     while True:
-        name = run_network(a, name, nets, server, udp, dest, control)
-        control.want = None
         try:
-            os.makedirs(os.path.dirname(a.state), exist_ok=True)
-            with open(a.state, 'w') as f:
-                f.write(name + '\n')
-        except OSError:
-            pass
+            name = run_network(a, name, nets, server, udp, dest, control)
+        except Exception as e:
+            if name == OFF:  # the camera itself: systemd tries again
+                raise
+            print(f'{name} failed: {e!r}', flush=True)
+            nets.setdefault(OFF, None)
+            name = control.want if control.want not in (None, name) else OFF
+        control.want = None
         print(f'switching to {name}', flush=True)
 
 

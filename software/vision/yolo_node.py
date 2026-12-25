@@ -154,7 +154,7 @@ class YoloNode(Node):
             shost, sport = sensor.split(':')
             self.sensor = SensorDetections(shost, int(sport))
             self.sensor.start()
-        self.on_sensor = False
+        self.on_sensor, self.result, self.steady = False, None, None
         self.tracker = Tracker()  # steady boxes, no one-frame flukes, short dropouts bridged
         self.cam = Camera(host, int(port), w, h)
         self.cam.start()
@@ -196,7 +196,12 @@ class YoloNode(Node):
         img = None  # BGR, only made when something needs it: the CPU model, drawing on the Pi
         t = time.monotonic()
         dets = self.sensor.latest() if self.sensor else None
-        if dets is not None:
+        key = None if dets is None else (dets.get('net'), dets.get('result'))
+        repeat = key is not None and key == self.result and self.on_sensor  # no new result since: not another sighting
+        self.result = key
+        if repeat:
+            pass
+        elif dets is not None:
             boxes, scores, classes, masks = self.from_sensor(dets, (h, w))
         else:
             img = self.cam.bgr(raw)
@@ -206,7 +211,9 @@ class YoloNode(Node):
             self.tracker = Tracker()
             self.get_logger().info("detections from the camera's network" if self.on_sensor else
                                    f'detections from {self.model.task} model on the CPU')
-        boxes, scores, classes, masks, ids = self.tracker.update(boxes, scores, classes, masks)
+        if not repeat:
+            self.steady = self.tracker.update(boxes, scores, classes, masks)
+        boxes, scores, classes, masks, ids = self.steady
         done = time.monotonic()
         header = self.get_clock().now().to_msg()
         header = type(Detection2DArray().header)(stamp=header, frame_id='camera')

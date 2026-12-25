@@ -1,7 +1,7 @@
 """Keeps detections steady from frame to frame.
 
 Detections pair up with tracks by box overlap (IoU) within a class. A paired track's box is
-smoothed; a new object shows after `confirm` frames in a row, or at once when its score reaches
+smoothed; a new object shows after `confirm` frames in a row (a miss starts the count again), or at once when its score reaches
 `sure`; an object the detector misses stays, with its last box and mask, for `hold` frames.
 At 15 fps the defaults hide one-frame flukes and bridge a 200 ms dropout.
 """
@@ -59,6 +59,8 @@ class Tracker:
         for ti, t in enumerate(self.tracks):
             if ti not in paired_t:
                 t.misses += 1
+                if t.hits < self.confirm:
+                    t.hits = 0
         self.tracks = [t for t in self.tracks if t.misses <= self.hold]
         for di in range(len(boxes)):
             if di not in paired_d:
