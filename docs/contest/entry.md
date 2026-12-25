@@ -17,7 +17,7 @@ Hobby servos can't normally do that: they don't tell anyone their position and j
 | CM5 carrier, 4 layers, 100 × 70 mm | 1 | Raspberry Pi CM5, 5 V supply, CAN, two USB 3 Type-C ports, M.2, LoRa, IMU, and a controller for the radio link, lidar and GNSS |
 | Nose board, 4 layers | 1 | 8 × 8 zone distance sensor, compass, camera mount |
 
-All eight STM32s are the same part. One CAN bus at 1 Mbit/s runs from the left legs through the carrier to the right legs and the power board, and all but the carrier's controller take firmware updates over it.
+All eight STM32s are the same part. One CAN bus at 1 Mbit/s runs from the front leg board through the carrier to the rear leg board and the power board, and all but the carrier's controller take firmware updates over it.
 
 ## Safety
 
