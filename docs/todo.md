@@ -3,7 +3,7 @@
 ## Software
 
 - Set materials in Fusion so the CAD masses mean something (the export is scaled by volume), then rerun `tools/cad_urdf.py` with the real total.
-- Check the VL53L8CX zone orientation (`flip_x`, `flip_y` in `tof_front`) with a hand in one corner.
+- Check the VL53L8CX zone orientation on the nose board with `tools/check_tof.py`.
 - Calibrate the AI camera (`tools/calibrate_camera.py` with a printed checkerboard): the ground projection and the ToF fusion use the datasheet 66 deg across (±3 deg), the vertical angle from the frame's shape.
 - LTE on the plug-in board: run `setup.sh` with `LTE=/dev/ttyAMA4 LTE_APN=<apn>`, check how its PWRKEY pin starts it (`LTE_PWRKEY`), that 921600 baud holds without flow control (else `LTE_BAUD=460800`), then a drive over LTE with the operator page.
 - On the carrier: set `imu_axes`, `mag_axes` from the board layouts and calibrate the compass in the robot; set `lidar_yaw` and `lidar_clockwise` once the LDS02RR is mounted (an object on one side shows the direction).
@@ -24,7 +24,7 @@
 - Carrier, Ethernet: a way to fit the RJ45 again (the SDR link). Its parts (U305 MagJack, U302/U303 TPD4EUSB30, R306, R307, C301) are excluded from the board, so the four MDI pairs and the two LED lines end at the CM5 connector. To bring it back: include them on the board again, place the ESD arrays in line with the pairs and route them at 100 Ω.
 - Carrier, 5 V OR-ing: with a PC on the rpiboot USB-C and the buck running, the higher source feeds the whole rail, and the buck sits at 4.99 V. Raise it to about 5.1 V (R504 75k) if a PC port ever trips.
 - Body, still to design: a cover on the reinforcement plate, 43 mm high inside and following the plate's outline (a plain 192 × 110 box hits the coxa servos). The side boards lie side by side on the floor (34.5 of 35 mm with plugs); the power board and, above it, the carrier go under the cover (40.8 mm with plugs and a 12 mm CM5 cooler) and need a mounting plate, since the reinforcement plate is open in the middle. The nose board stands in front of the cover, above the coxa servos. The carrier's XT30 lead needs a 6 mm bulge or a tight bend, and the USB-C ports are 17–59 mm from the cover, so they need panel extensions. Battery under the belly: 111 × 65 × 37 mm leaves about 21 mm to the ground in the CAD pose.
-- XT60 / XT30 aren't on Mouser: order from TME.
+- Order the cables and loose parts (`hardware/README.md`); the XT60PW-M comes from TME.
 
 ## Contest
 

@@ -10,6 +10,37 @@ One KiCad project per board: `side-board/`, `power-board/`, `carrier-cm5/`, `nos
 
 `BOM_LCSC.csv` is a second way to buy the main parts for one robot: LCSC part numbers, quantities, prices and stock checked on 2026-10-08, and where each part is cheaper (LCSC, Mouser or TME). It loads straight into LCSC's BOM tool. Passives aren't in it yet.
 
+## Cables and loose parts
+
+For one robot, counted from the schematics. Signal cables are 26 AWG; the pack lead and the three XT30 cables carry 13–20 A and need 14 and 16 AWG silicone wire. Pin orders are in `docs/interfaces.md`.
+
+| Cable | Qty | Ends |
+|---|---|---|
+| Pack lead | 1 | XT60 female, 30 A fuse in the lead |
+| Balance lead | 1 | XHP-5, on a bought pack already |
+| VBAT to side boards and carrier | 3 | XT30U-F on both ends |
+| J-SYSCTL | 1 | XHP-6 both ends |
+| CAN, carrier to each side board | 2 | XHP-4, 1×4 Dupont |
+| CAN, side board R to power board | 1 | XHP-4 both ends |
+| Servo | 18 | 1×4 Dupont: move the servo's three contacts over and add the wiper |
+| Leg ToF | 6 | 1×4 Dupont on the board, soldered or Dupont on the breakout |
+| Lidar | 1 | XHP-4 (data, 5 V) and XHP-2 (motor), the lidar's own plugs on the other end |
+| J-NOSE | 1 | GHR-08V-S both ends, straight, 28 AWG (26 AWG silicone is too thick for GH contacts), under 30 cm |
+| ELRS receiver | 1 | GHR-04V-S, soldered to the receiver |
+| Cell NTC, power button | 2 | PHR-2 |
+| LTE board | 1 | 1×7 Dupont |
+
+| To buy | Qty (with spares) |
+|---|---|
+| XT60 female, XT30U-F | 1 (2), 6 (8) |
+| JST XHP-2 / -4 / -5 / -6 | 1 / 5 / 1 / 2 (double) |
+| JST SXH-001T-P0.6 contacts | 39 (60) |
+| Dupont 1×4 housings, female contacts | 26 (32), 74 (100) |
+| JST GHR-08V-S, GHR-04V-S with crimped 28 AWG leads | 2, 1 |
+| JST PHR-2 with leads | 2 |
+| CR1220 for the carrier's clock | 1 |
+| 868 MHz and GNSS antennas with U.FL | 1 each |
+
 ## Power rails
 
 Currents and loads are in `docs/power-budget.md`. No 5 V on the side boards: the CAN transceivers are 3.3 V parts (TI TCAN332DR).
