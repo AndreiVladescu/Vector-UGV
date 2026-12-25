@@ -35,6 +35,7 @@ JOINTS = ['coxa', 'femur', 'tibia']
 STATES = ['off', 'wake', 'active', 'crouch', 'calibrate', 'fault', 'test']
 FAULTS = ['watchdog', 'estop', 'wake', 'uncalibrated', 'buck', 'overload', 'cal', 'config']
 
+SYNC = 0x000
 LEG_STATUS, LEG_CONFIG, LEG_REPLY = 0x030, 0x050, 0x060
 OP_READ, OP_WRITE, OP_SAVE, OP_CALIBRATE, OP_DEFAULTS, OP_SELFTEST = range(6)
 ST_OK, ST_CAL_RESULT, ST_CAL_FAILED, ST_CAL_DONE = 0, 4, 5, 6
@@ -194,11 +195,29 @@ def servo_table(path):
     return rows
 
 
+def refuse_with_stack(bus, what):
+    """The robot stack sends SYNC at 200 Hz: a leg that stops answering then takes the hardware
+    interface down, and push would change joints under a standing robot."""
+    end = time.time() + 0.3
+    while time.time() < end:
+        m = bus.bus.recv(timeout=0.1)
+        if m and m.arbitration_id == SYNC:
+            sys.exit(f'the robot software is running (SYNC on the bus): stop it before {what}')
+
+
 def cmd_push(bus, args):
+    refuse_with_stack(bus, 'push')
     table = servo_table(args.servos)
     limits = yaml.safe_load(open(args.legs))['limits']
-    for name, node in LEGS.items():
-        ok = True
+    failed = [name for name, node in LEGS.items() if not push_leg(bus, name, node, table, limits, args)]
+    sys.exit(f'failed: {", ".join(failed)}' if failed else 0)
+
+
+def push_leg(bus, name, node, table, limits, args):
+    # The joint range goes in first and mid_mv last: that one marks the joint calibrated, and
+    # with the default range a leg that lost power halfway could drive into its stops.
+    ok, mids = True, []
+    try:
         for j, joint in enumerate(JOINTS):
             lo, hi = (math.degrees(a) for a in limits[joint])
             # until the real joint zero is measured: put the middle of the range at 1500 us
@@ -206,7 +225,8 @@ def cmd_push(bus, args):
             writes = [(KEY['min_deg'], lo * 100), (KEY['max_deg'], hi * 100), (KEY['center_us'], center * 10)]
             cal = table.get(f'{name}_{joint}')
             if cal:
-                writes = [(KEY['slope'], cal[1] * 1e4), (KEY['mid_mv'], cal[0] * 10)] + writes
+                writes.append((KEY['slope'], cal[1] * 1e4))
+                mids.append((j, cal[0] * 10))
             else:
                 print(f'{name}_{joint}: not in {args.servos}, left as is')
             for key, value in writes:
@@ -214,13 +234,23 @@ def cmd_push(bus, args):
                 if status != ST_OK:
                     print(f'{name}_{joint}: {KEYS[key][0]} rejected ({STATUS_NAMES[status]})')
                     ok = False
-        status, _ = bus.request(node, 0, 0, 0, OP_SAVE)
-        print(f'{name}: {"saved" if ok and status == ST_OK else "check the messages above"}')
+        for j, mid in mids if ok else []:
+            status, _ = bus.request(node, j, KEY['mid_mv'], round(mid), OP_WRITE)
+            if status != ST_OK:
+                print(f'{name}_{JOINTS[j]}: mid_mv rejected ({STATUS_NAMES[status]})')
+                ok = False
+        ok = ok and bus.request(node, 0, 0, 0, OP_SAVE, timeout=1)[0] == ST_OK
+    except TimeoutError as e:
+        print(f'{name}: {e}')
+        return False
+    print(f'{name}: {"saved" if ok else "not saved, check the messages above"}')
+    return ok
 
 
 def calibrate(bus, leg, joint='all', mode='full'):
     """Sweep a leg's joints: ({joint index: {mid_mv, slope, fit_err_mv}}, {joint index: fit error mV}
-    of the failed ones). Raises RuntimeError if the leg refuses (not off) or doesn't finish."""
+    of the failed ones). Raises RuntimeError if the leg refuses (not off), stops halfway (e-stop,
+    supply gone) or doesn't finish."""
     node = LEGS[leg]
     j_arg = 0xff if joint == 'all' else JOINTS.index(joint)
     status, _ = bus.request(node, j_arg, 0, 1 if mode == 'limits' else 0, OP_CALIBRATE)
@@ -233,6 +263,9 @@ def calibrate(bus, leg, joint='all', mode='full'):
         elif st == ST_CAL_FAILED:
             failed[j] = value / 10
         elif st == ST_CAL_DONE:
+            want = len(JOINTS) if j_arg == 0xff else 1
+            if len(results.keys() | failed.keys()) < want or (value == 0 and not failed):
+                raise RuntimeError(f'{leg}: calibration stopped after {len(results)} of {want} joints (e-stop, supply?)')
             return results, failed
     raise RuntimeError(f'{leg}: timed out waiting for the calibration to finish')
 
@@ -254,7 +287,9 @@ def cmd_calibrate(bus, args):
         print(f'| {args.leg}_{JOINTS[j]} |  | {today} | {mid:.0f} | {slope:.3f} | {mid - 1000 * slope:.0f} | '
               f'{mid + 1000 * slope:.0f} | {r["fit_err_mv"]:.0f} |  | on the leg, {args.mode} range |')
     if args.save and not failed:
-        print('saved' if bus.request(node, 0, 0, 0, OP_SAVE)[0] == ST_OK else 'save failed')
+        if bus.request(node, 0, 0, 0, OP_SAVE, timeout=1)[0] != ST_OK:
+            sys.exit('save failed')
+        print('saved')
     elif not args.save:
         print('not saved; rerun with --save, or add the rows to docs/servos.md and use push')
     sys.exit(1 if failed else 0)
@@ -262,7 +297,11 @@ def cmd_calibrate(bus, args):
 
 def selftest_leg(bus, name, args):
     node = LEGS[name]
-    status, _ = bus.request(node, LEG_WIDE, 0, 0, OP_SELFTEST)
+    try:
+        status, _ = bus.request(node, LEG_WIDE, 0, 0, OP_SELFTEST)
+    except TimeoutError as e:
+        print(f'{name}: {e}')
+        return False
     if status != ST_OK:
         print(f'{name}: self-test refused ({STATUS_NAMES[status]}), is the leg off?')
         return False
@@ -281,6 +320,9 @@ def selftest_leg(bus, name, args):
         if item in readings:
             value, ok = readings[item]
             print(f'  {label:18s} {value:7d} {unit:3s} {"ok" if ok else "FAIL  (" + hint + ")"}')
+    if failed > sum(1 for _, ok in readings.values() if not ok):
+        print('  stopped halfway (e-stop, supply?)')
+        return False
     # the wiper checks only say whether a servo is plugged in
     real = sum(1 for item, (_, ok) in readings.items() if not ok and item < 9)
     print(f'  {"pass" if real == 0 else f"{real} failed"}')
@@ -405,6 +447,7 @@ def cmd_flash(bus, args):
     tag, want = re.search(rb'VECTOR image: (\w+)', image), 'power' if args.leg == 'power' else 'leg'
     if not tag or tag[1].decode() != want:
         sys.exit(f'{args.image} is {"for the " + tag[1].decode() if tag else "no application"} image, not a {want} one')
+    refuse_with_stack(bus, 'flashing')
     failed = []
     for name in (LEGS if args.leg == 'all' else [args.leg]):
         try:

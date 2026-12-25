@@ -4,6 +4,7 @@ import re
 import subprocess
 import unittest
 
+import can
 import launch
 import launch_testing.actions
 import pytest
@@ -62,7 +63,7 @@ class TestLegConfig(unittest.TestCase):
 
     def test_5_flash(self):
         # any bytes with a plausible stack pointer and reset vector pass as an image
-        image = (0x200077F0).to_bytes(4, 'little') + (0x08004101).to_bytes(4, 'little') + os.urandom(20000)
+        image = (0x200077F0).to_bytes(4, 'little') + (0x08004101).to_bytes(4, 'little') + b'VECTOR image: leg\0' + os.urandom(20000)
         path = os.path.join(os.environ.get('TMPDIR', '/tmp'), f'leg_image_{os.getpid()}.bin')
         with open(path, 'wb') as f:
             f.write(image)
@@ -75,6 +76,17 @@ class TestLegConfig(unittest.TestCase):
         out = leg_config('status').stdout
         self.assertNotIn('no answer', out)
         self.assertNotIn('uncalibrated', out)  # the saved config survived the restart
+
+    def test_7_refuses_while_the_stack_runs(self):
+        bus = can.Bus(interface='socketcan', channel='vcan0')
+        sync = bus.send_periodic(can.Message(arbitration_id=0x000, data=[0, 0], is_extended_id=False), 0.02)
+        try:
+            r = leg_config('push', '--servos', os.path.join(REPO, 'docs', 'servos.md'))
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn('stop it before push', r.stderr)
+        finally:
+            sync.stop()
+            bus.shutdown()
 
     def test_6_selftest(self):
         r = leg_config('selftest', 'R2')
