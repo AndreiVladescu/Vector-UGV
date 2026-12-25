@@ -13336,4 +13336,430 @@
 		)
 		(uuid "bcc73e88-703e-4ae3-b4ff-e4d55a01780b")
 	)
+	(symbol
+		(lib_id "Device:D")
+		(at 62.23 216.535 270)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "06448418-902a-4858-88b3-79468bcc1656")
+		(property "Reference" "D206"
+			(at 64.77 215.265 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "16V"
+			(at 64.77 217.805 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Diode_SMD:D_SOD-323"
+			(at 62.23 216.535 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 62.23 216.535 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 62.23 216.535 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "MMSZ5246BS-7-F"
+			(at 62.23 216.535 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC Part" "C151819"
+			(at 62.23 216.535 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "49dbd159-612a-4e70-bc5b-33f2dfc564a6")
+		)
+		(pin "2"
+			(uuid "61e1bc98-a0fe-4ea4-a881-05b625f92b5e")
+		)
+		(instances
+			(project "power-board"
+				(path "/941d2914-89b1-43c8-b139-14f6c0b9b60e/d6230d8d-c4ce-4f76-bf05-5c140eba2626"
+					(reference "D206")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 62.23 212.725) (xy 62.23 210.185)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "e2b1ee0f-0ec0-4d95-ac9a-a3806c22c804")
+	)
+	(wire
+		(pts
+			(xy 62.23 220.345) (xy 62.23 222.885)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "9942e250-3ba8-40ff-a7d1-0ac72b7824c8")
+	)
+	(label "CHG_G"
+		(at 62.23 210.185 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "7ff07170-5b93-4438-82a6-21f523391120")
+	)
+	(label "BAT+"
+		(at 62.23 222.885 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "40056cf0-b5dd-4841-a1cf-54c962dd0dae")
+	)
+	(symbol
+		(lib_id "Device:D")
+		(at 161.29 216.535 270)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "a40e415b-dccf-4272-bfbe-4dbc287dac26")
+		(property "Reference" "D207"
+			(at 163.82999999999998 215.265 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "16V"
+			(at 163.82999999999998 217.805 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Diode_SMD:D_SOD-323"
+			(at 161.29 216.535 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 161.29 216.535 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 161.29 216.535 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "MMSZ5246BS-7-F"
+			(at 161.29 216.535 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC Part" "C151819"
+			(at 161.29 216.535 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "9c7e74a1-6aa3-4267-be24-efc3a45cc5c2")
+		)
+		(pin "2"
+			(uuid "00f14539-9832-4640-b9e3-4737290a0cae")
+		)
+		(instances
+			(project "power-board"
+				(path "/941d2914-89b1-43c8-b139-14f6c0b9b60e/d6230d8d-c4ce-4f76-bf05-5c140eba2626"
+					(reference "D207")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 161.29 212.725) (xy 161.29 210.185)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "299b92d2-598a-424c-b4a1-33993ddf047b")
+	)
+	(wire
+		(pts
+			(xy 161.29 220.345) (xy 161.29 222.885)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "7aa1e146-679f-4f47-a3d4-aa3e35c8e30f")
+	)
+	(label "DSG_G"
+		(at 161.29 210.185 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "a67d2d3c-e522-4285-8acb-8890c406622d")
+	)
+	(label "PACK+"
+		(at 161.29 222.885 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "c7c89c66-5ece-4c4b-b06f-60a0a9409389")
+	)
+	(symbol
+		(lib_id "Device:D")
+		(at 62.23 38.1 270)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "dca0ecc7-98d1-40bb-a123-faca34a9b477")
+		(property "Reference" "D208"
+			(at 64.77 36.83 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "SMBJ18A"
+			(at 64.77 39.37 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Diode_SMD:D_SMB"
+			(at 62.23 38.1 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 62.23 38.1 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 62.23 38.1 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "SMBJ18A"
+			(at 62.23 38.1 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC Part" "C151256"
+			(at 62.23 38.1 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "bae60670-1219-4431-b585-b4724f8687fb")
+		)
+		(pin "2"
+			(uuid "d46334b5-d27b-4fce-8303-0862a32a7c2d")
+		)
+		(instances
+			(project "power-board"
+				(path "/941d2914-89b1-43c8-b139-14f6c0b9b60e/d6230d8d-c4ce-4f76-bf05-5c140eba2626"
+					(reference "D208")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 62.23 34.29) (xy 62.23 31.75)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "fb58f7b9-b5d7-4f08-b5da-4ebdeb29dfe5")
+	)
+	(wire
+		(pts
+			(xy 62.23 41.91) (xy 62.23 44.45)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "608b1ef0-f345-43c2-b68e-2d94a1f50fd8")
+	)
+	(label "BAT+"
+		(at 62.23 31.75 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "bb1b0163-95f0-44b0-8390-334f32ab37e8")
+	)
+	(label "BAT-"
+		(at 62.23 44.45 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "966c6cbd-4617-486f-9160-91f4f2517273")
+	)
 )
