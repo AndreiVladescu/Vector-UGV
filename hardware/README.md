@@ -25,7 +25,7 @@ For one robot, counted from the schematics. Signal cables are 26 AWG; the pack l
 | Servo | 18 | 1×4 Dupont: move the servo's three contacts over and add the wiper |
 | Leg ToF | 6 | 1×4 Dupont on the board, soldered or Dupont on the breakout |
 | Lidar | 1 | XHP-4 (data, 5 V) and XHP-2 (motor), the lidar's own plugs on the other end |
-| J-NOSE | 1 | GHR-08V-S both ends, straight, 28 AWG (26 AWG silicone is too thick for GH contacts), under 30 cm |
+| J-NOSE | 1 | GHR-08V-S both ends, straight, under 30 cm; 28 AWG PVC, since GH contacts take insulation up to 1.0 mm and 26 AWG silicone is 1.3–1.5 mm |
 | ELRS receiver | 1 | GHR-04V-S, soldered to the receiver |
 | Cell NTC, power button | 2 | PHR-2 |
 | LTE board | 1 | 1×7 Dupont |
@@ -36,7 +36,7 @@ For one robot, counted from the schematics. Signal cables are 26 AWG; the pack l
 | JST XHP-2 / -4 / -5 / -6 | 1 / 5 / 1 / 2 (double) |
 | JST SXH-001T-P0.6 contacts | 39 (60) |
 | Dupont 1×4 housings, female contacts | 26 (32), 74 (100) |
-| JST GHR-08V-S, GHR-04V-S with crimped 28 AWG leads | 2, 1 |
+| JST GHR-08V-S, GHR-04V-S with crimped 28 AWG PVC leads | 2, 1 |
 | JST PHR-2 with leads | 2 |
 | CR1220 for the carrier's clock | 1 |
 | 868 MHz and GNSS antennas with U.FL | 1 each |
