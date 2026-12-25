@@ -58,7 +58,7 @@ JST-XH 6-pin (board: S6B-XH-A-1, horizontal): power board J102, carrier J502, st
 | 1 | GND | | |
 | 2 | SHUTDOWN_REQ_N | power → CM5 | `gpio-shutdown` overlay: low = shut down |
 | 3 | HALTED | CM5 → power | `gpio-poweroff` overlay: high once halted; 100k pull-down on the power board |
-| 4 | ESTOP_N | power → all | open drain from the power MCU, pulled up on every leg cell; the carrier passes it to both J-CAN pin 4 and to CM5 GPIO24 (not read by the software; ROS gets the stop from the power board's flags on CAN) |
+| 4 | ESTOP_N | power → all | open drain from the power MCU, pulled up on every leg cell; the carrier passes it to both J-CAN pin 4 and through 10k (R311) to CM5 GPIO24 (not read by the software; ROS gets the stop from the power board's flags on CAN) |
 | 5 | 5V_EN | power → carrier | the carrier's 5 V buck EN (BUCK_EN in its schematic): pulled up on the carrier, pulled low by the power board to keep the CM5 off |
 | 6 | 5V_PG | carrier → power | the 5 V buck's PG (BUCK_PG) |
 
