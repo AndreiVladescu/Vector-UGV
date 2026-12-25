@@ -12,6 +12,7 @@
   <xacro:property name="lt" value="${g['tibia']}"/>
   <xacro:property name="lim" value="${g['limits']}"/>
   <xacro:property name="mass" value="${g['mass']}"/>
+  <xacro:property name="com" value="${g['com']}"/>
   <xacro:property name="gazebo" value="${'$(arg hardware)' == 'gazebo'}"/>
 
   <!-- standing pose from the neutral stance, same IK as libvector (knee up) -->
@@ -42,6 +43,7 @@
   </link>
   <link name="body_mass">
     <inertial>
+      <origin xyz="${com['body']['x']} 0 ${com['body']['z']}"/>
       <mass value="${bm}"/>
       <inertia ixx="${bm*(bw*bw + bt*bt)/12}" iyy="${bm*(bl*bl + bt*bt)/12}" izz="${bm*(bl*bl + bw*bw)/12}"
                ixy="0" ixz="0" iyz="0"/>
@@ -77,8 +79,8 @@
     <origin xyz="-0.05 0 0.08"/>
   </joint>
 
-  <!-- segment along +x of its own frame, mass spread along it -->
-  <xacro:macro name="segment" params="name length radius m">
+  <!-- segment along +x of its own frame, mass spread over its length around c -->
+  <xacro:macro name="segment" params="name length radius m c">
     <link name="${name}">
       <visual>
         <origin xyz="${length/2} 0 0" rpy="0 ${pi/2} 0"/>
@@ -86,7 +88,7 @@
         <material name="leg"/>
       </visual>
       <inertial>
-        <origin xyz="${length/2} 0 0"/>
+        <origin xyz="${c['x']} 0 ${c['z']}"/>
         <mass value="${m}"/>
         <inertia ixx="${m*radius*radius/2}" iyy="${m*(3*radius*radius + length*length)/12}"
                  izz="${m*(3*radius*radius + length*length)/12}" ixy="0" ixz="0" iyz="0"/>
@@ -97,9 +99,9 @@
   <xacro:macro name="leg" params="name">
     <xacro:property name="m" value="${g['mounts'][name]}"/>
 
-    <xacro:segment name="${name}_coxa_link" length="${lc}" radius="0.012" m="${mass['coxa_link']}"/>
-    <xacro:segment name="${name}_femur_link" length="${lf}" radius="0.010" m="${mass['femur_link']}"/>
-    <xacro:segment name="${name}_tibia_link" length="${lt}" radius="0.008" m="${mass['tibia_link']}"/>
+    <xacro:segment name="${name}_coxa_link" length="${lc}" radius="0.012" m="${mass['coxa_link']}" c="${com['coxa_link']}"/>
+    <xacro:segment name="${name}_femur_link" length="${lf}" radius="0.010" m="${mass['femur_link']}" c="${com['femur_link']}"/>
+    <xacro:segment name="${name}_tibia_link" length="${lt}" radius="0.008" m="${mass['tibia_link']}" c="${com['tibia_link']}"/>
     <link name="${name}_foot">
       <visual>
         <geometry><sphere radius="0.010"/></geometry>

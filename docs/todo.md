@@ -2,7 +2,7 @@
 
 ## Software
 
-- Set materials in Fusion so the CAD masses mean something (the export is scaled by volume), then rerun `tools/cad_urdf.py` with the real total.
+- Weigh the printed leg parts and the body, put them into `mass` and `com` in `legs.yaml`, then rerun `tools/cad_urdf.py`.
 - Check the VL53L8CX zone orientation on the nose board with `tools/check_tof.py`.
 - Calibrate the AI camera (`tools/calibrate_camera.py` with a printed checkerboard): the ground projection and the ToF fusion use the datasheet 66 deg across (±3 deg), the vertical angle from the frame's shape.
 - LTE on the plug-in board: run `setup.sh` with `LTE=/dev/ttyAMA4 LTE_APN=<apn>`, check how its PWRKEY pin starts it (`LTE_PWRKEY`), that 921600 baud holds without flow control (else `LTE_BAUD=460800`), then a drive over LTE with the operator page.
@@ -27,7 +27,7 @@
 - Body prints: PETG, 2 mm walls, about 1 mm only where nothing loads them. M3 bites into 3.1 mm holes in light parts, captive nuts take the loaded joints. Try a block with 3.0 and 3.1 mm holes first.
 - Battery case: watch the pack's temperature during the first charges, it sits over the charger. 0.5 mm to a fixed servo flange, so check that the print doesn't rub.
 - Carrier, before ordering: J602 (J-LIDAR) and J605 (J-LIDARMOT) are about 0.15 mm from the edge of the CM5 cooler (56 × 41 × 12.7 mm) in the 3D model. Move them, or check with a real cooler that the plugs go in.
-- Weight: about 3.4 kg estimated. Weigh the printed parts and the pack, then rerun `gait_report --mass`; sideways tripod walking is the worst case.
+- Weight: about 3.4 kg estimated. Rerun `gait_report --mass` once it's weighed; sideways tripod walking is the worst case.
 - Order the cables and loose parts (`hardware/README.md`); the XT60PW-M comes from TME.
 
 ## Contest

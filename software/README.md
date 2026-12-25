@@ -306,7 +306,7 @@ Ultralytics itself runs the same ONNX model at half the speed and needs 430 MB, 
 ## Checks
 
 ```sh
-ros2 run vector_gait gait_report src/vector_description/config/legs.yaml --mass 3.0
+ros2 run vector_gait gait_report src/vector_description/config/legs.yaml --mass 3.38 --com-x -0.0086
 colcon test --ctest-args -LE gazebo          # unit tests, kinematic sim, CAN loop (skips without vcan0)
                                              # also checks that the DBC, firmware, C++ and leg_config.py agree
 colcon test --ctest-args -L gazebo           # headless Gazebo: flat walk, slope leveling, rough walk

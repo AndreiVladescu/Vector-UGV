@@ -2,7 +2,7 @@
 """Clean up the Fusion 360 export (fusion360descriptor) into vector_cad.urdf.xacro.
 
   cad_urdf.py                      # vector_cad_raw.urdf.xacro -> vector_cad.urdf.xacro
-  cad_urdf.py --mass 3.0 --no-symmetry
+  cad_urdf.py --no-symmetry
 
 After every export from Fusion, save it as urdf/vector_cad_raw.urdf.xacro (meshes into
 meshes/) and run this. It:
@@ -18,7 +18,8 @@ meshes/) and run this. It:
   lifts, femur 0 horizontal, tibia 0 in line with the femur
 - adds base_link (centred between the hips, at femur-axis height, like vector.urdf.xacro)
   and an <leg>_foot frame at each tibia tip
-- scales every mass and inertia so the robot weighs --mass kg (Fusion has no materials yet)
+- scales the masses and inertias so the body and each coxa, femur and tibia weigh what
+  legs.yaml says (Fusion has no materials yet)
 - writes the operator page's models: silhouette.json (outlines from above) and robot3d.json
   (every part simplified on a --cell grid, for the 3D view)
 
@@ -341,7 +342,6 @@ def main():
     ap.add_argument('--input', default=os.path.join(DESC, 'urdf', 'vector_cad_raw.urdf.xacro'))
     ap.add_argument('--output', default=os.path.join(DESC, 'urdf', 'vector_cad.urdf.xacro'))
     ap.add_argument('--legs', default=os.path.join(DESC, 'config', 'legs.yaml'))
-    ap.add_argument('--mass', type=float, default=3.0, help='total mass, kg')
     ap.add_argument('--no-symmetry', action='store_true', help='leave the legs where Fusion put them')
     ap.add_argument('--silhouette', default=os.path.join(DESC, 'config', 'silhouette.json'),
                     help="top-down outline of every part, for the operator page's robot view")
@@ -539,16 +539,34 @@ def main():
     shift[:3, 3] = -centre
     set_origin(rj, shift @ from_origin(rj.find('origin')))
 
-    # 6. masses
-    links = [l for l in m.root.findall('link') if l.find('inertial/mass') is not None]
-    total = sum(float(l.find('inertial/mass').get('value')) for l in links)
-    k = args.mass / total
-    for l in links:
-        ms = l.find('inertial/mass')
-        ms.set('value', f"{float(ms.get('value')) * k:.9g}")
-        it = l.find('inertial/inertia')
-        for a in ('ixx', 'iyy', 'izz', 'ixy', 'ixz', 'iyz'):
-            it.set(a, f"{float(it.get(a)) * k:.9g}")
+    # 6. masses, per moving part: a link belongs to the leg joint it hangs from
+    parent = {j.find('child').get('link'): j for j in m.root.findall('joint')}
+
+    def part(link):
+        while link in parent:
+            j = parent[link]
+            if j.get('type') == 'revolute':
+                return j.get('name')
+            link = j.find('parent').get('link')
+        return 'body'
+
+    groups = {}
+    for l in m.root.findall('link'):
+        if l.find('inertial/mass') is not None:
+            groups.setdefault(part(l.get('name')), []).append(l)
+    total = 0.0
+    for name, links in groups.items():
+        want = cfg['mass']['body' if name == 'body' else name.split('_')[1] + '_link']
+        if name.endswith('_tibia'):
+            want += 0.005  # the foot, a link of its own in vector.urdf.xacro
+        k = want / sum(float(l.find('inertial/mass').get('value')) for l in links)
+        total += want
+        for l in links:
+            ms = l.find('inertial/mass')
+            ms.set('value', f"{float(ms.get('value')) * k:.9g}")
+            it = l.find('inertial/inertia')
+            for a in ('ixx', 'iyy', 'izz', 'ixy', 'ixz', 'iyz'):
+                it.set(a, f"{float(it.get(a)) * k:.9g}")
 
     m.reindex()
     m.links = {l.get('name'): l for l in m.root.findall('link')}
@@ -561,7 +579,7 @@ def main():
         fh.write(ET.tostring(m.root, encoding='unicode'))
         fh.write('\n')
 
-    print(f'mass {total:.2f} kg in the export, scaled to {args.mass:.2f} kg')
+    print(f'mass scaled to {total:.2f} kg in {len(groups)} moving parts')
     print('\nlegs.yaml terms (base_link at femur-axis height, between the hips):')
     print(' leg     x        y      yaw   coxa   femur  tibia   zero offsets (coxa/femur/tibia, deg)')
     for n in LEGS:

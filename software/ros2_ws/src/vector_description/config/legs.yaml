@@ -24,19 +24,26 @@ limits:
   effort: 1.08    # N·m, MG996R stall at 6 V (11 kg·cm)
 
 # Neutral stance: foot distance from the hip (horizontal) and hip height above ground.
-# From a gait_report sweep at 3 kg: every joint keeps 10 deg from its limits in all gaits; a
+# From a gait_report sweep: every joint keeps 10 deg from its limits in all gaits; a
 # longer reach costs femur torque, a lower hip runs the femur and tibia into their limits.
 stand:
   reach: 0.108
   height: 0.100
 
-# Mass estimates, kg (3.0 kg total). Coxa servos, battery and electronics sit in the body;
-# the femur servo rides on the coxa link, the tibia servo on the femur link.
+# Mass estimates, kg (3.38 kg with the 5 g feet; no payload). The hip servo sits on the body,
+# the femur servo moves with the femur link, the tibia servo with the tibia link.
 mass:
-  body: 1.83
-  coxa_link: 0.075
-  femur_link: 0.080
-  tibia_link: 0.040
+  body: 2.00
+  coxa_link: 0.035
+  femur_link: 0.090
+  tibia_link: 0.100
+
+# Centre of mass in each link's frame, from the CAD. The LiPo behind the lidar pulls the body's back.
+com:
+  body: {x: -0.015, z: 0.029}
+  coxa_link: {x: 0.025, z: -0.003}
+  femur_link: {x: 0.018, z: 0.003}
+  tibia_link: {x: 0.024, z: 0.011}
 
 foot_friction: 0.9   # TPU on dirt/wood, rough guess
 
