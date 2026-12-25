@@ -29,6 +29,8 @@ struct sx1276 {
 
 /* false when the chip doesn't answer with version 0x12 */
 bool sx1276_init(struct sx1276 *r, const struct sx1276_io *io);
+/* false when it isn't in LoRa mode, receiving (or sending) any more: it lost its supply or was reset */
+bool sx1276_alive(struct sx1276 *r);
 bool sx1276_send(struct sx1276 *r, const uint8_t *data, int n);
 
 enum sx1276_event { SX_NONE, SX_TX_DONE, SX_RX };

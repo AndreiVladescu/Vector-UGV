@@ -53,13 +53,13 @@ Status flags: bit 0 LTE_EN, 1 LTE_STATUS, 2 RC channels in the last 0.5 s, 3 lid
 
 ## Lidar
 
-The LDS02RR's motor is ours to drive: the IO MCU starts it at 60 % duty, then holds the asked speed with a PI loop on the speed field of every packet (about 2 s to settle, ±1 rpm). The motor is off until the CM5 sends LIDAR_RPM, so it doesn't spin with Linux down.
+The LDS02RR's motor is ours to drive: the IO MCU starts it at 60 % duty, then holds the asked speed with a PI loop on the speed field of every packet (about 2 s to settle, ±1 rpm). The motor is off until the CM5 sends LIDAR_RPM, and stops when nothing has come from the CM5 for 5 s (io_bridge repeats the speed every second), so it doesn't spin with Linux down.
 
 An LD06/LD19 (LIDAR_MODEL 1) runs its own motor at 10 Hz whenever it has 5 V: the UART goes to 230400, PB1 becomes an input, so J-LIDAR pin 2 sees only the 100k + 1k to ground, and LIDAR_RPM is ignored. If one doesn't spin up like that, cut JP606 to leave its PWM pin open.
 
 ## LoRa
 
-869.525 MHz (g3 sub-band, 10 % duty cycle), SF9, 125 kHz, CR 4/5, CRC on, sync word 0x12, 14 dBm. After every packet the radio stays quiet for 9× its air time. The beacon is 16 bytes (165 ms on air): `'V'`, u8 sequence, u8 fix quality (0 = last known position), u8 sats, i32 lat × 1e7, i32 lon × 1e7, i16 altitude m, u16 VBAT in 10 mV. Any RFM95W or SX127x with the same settings receives it.
+869.525 MHz (g3 sub-band, 10 % duty cycle), SF9, 125 kHz, CR 4/5, CRC on, sync word 0x12, 14 dBm. After every packet the radio stays quiet for 9× its air time. Every 5 s the MCU checks that the radio is still receiving, and sets it up again if it isn't. The beacon is 16 bytes (165 ms on air): `'V'`, u8 sequence, u8 fix quality (0 = last known position), u8 sats, i32 lat × 1e7, i32 lon × 1e7, i16 altitude m, u16 VBAT in 10 mV. Any RFM95W or SX127x with the same settings receives it.
 
 ## Flashing
 

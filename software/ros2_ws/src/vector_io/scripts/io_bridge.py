@@ -79,8 +79,11 @@ class IoBridge(Node):
 
     def configure(self):
         self.send(link.LIDAR_MODEL, bytes([link.LIDAR_MODELS[self.lidar_model]]))
-        self.send(link.LIDAR_RPM, struct.pack('<H', max(0, min(400, self.lidar_rpm))))
+        self.send_rpm()
         self.send(link.BEACON, struct.pack('<H', max(0, min(65535, self.beacon_s))))
+
+    def send_rpm(self):
+        self.send(link.LIDAR_RPM, struct.pack('<H', max(0, min(400, self.lidar_rpm))))
 
     def on_params(self, params):
         for prm in params:
@@ -215,6 +218,7 @@ class IoBridge(Node):
             d.level = DiagnosticStatus.ERROR
             d.message = 'released for flashing' if time.monotonic() < self.release_until else 'no status'
         else:
+            self.send_rpm()  # the motor stops when we go quiet
             missing = [k for k in ('crsf', 'lidar', 'gnss', 'lora') if not st[k]]
             d.level = DiagnosticStatus.OK if not missing else DiagnosticStatus.WARN
             d.message = f'{st["vbat"]:.2f} V' + (', no ' + ', '.join(missing) if missing else '')

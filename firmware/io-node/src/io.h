@@ -51,6 +51,7 @@ struct io {
     struct gga gga;        /* the last GGA */
     struct gga last_fix;   /* the last GGA with a fix, for the beacon */
     uint32_t t_crsf, t_lidar, t_gnss, t_host, t_status, t_beacon, t_led;
+    uint32_t t_radio, t_tx;
     uint32_t lora_free_at; /* end of the duty-cycle off time after the last packet */
     uint16_t beacon_s, beacons;
     uint8_t beacon_seq;

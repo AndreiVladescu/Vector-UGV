@@ -58,6 +58,13 @@ bool sx1276_init(struct sx1276 *r, const struct sx1276_io *io)
     return true;
 }
 
+bool sx1276_alive(struct sx1276 *r)
+{
+    const uint8_t m = rd(r, REG_OP_MODE);
+    /* after a packet it falls back to standby by itself, before TxDone is read */
+    return r->tx ? m == (MODE_LORA | MODE_TX) || m == (MODE_LORA | MODE_STDBY) : m == (MODE_LORA | MODE_RX_CONT);
+}
+
 bool sx1276_send(struct sx1276 *r, const uint8_t *data, int n)
 {
     if (!r->ok || r->tx || n <= 0 || n > LORA_MAX)

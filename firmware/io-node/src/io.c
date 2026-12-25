@@ -8,6 +8,9 @@
 #define LIDAR_TIMEOUT_MS 500
 #define GNSS_TIMEOUT_MS 2000
 #define HOST_TIMEOUT_MS 2000
+#define MOTOR_HOST_MS 5000 /* the CM5 quiet this long: nobody is using the lidar */
+#define RADIO_CHECK_MS 5000
+#define LORA_TX_MS 1000 /* the longest packet is 391 ms on air */
 #define BUZZER_HZ 2700 /* start-up chirp, near the buzzer's resonance */
 /* lidar motor: about 0.36 rpm per permille from 5 V (240 rpm at 3.3 V); PI on the packets' speed */
 #define MOTOR_MS 50
@@ -62,6 +65,7 @@ static int lora_send(struct io *io, const uint8_t *p, int n)
         return LORA_DUTY_WAIT;
     if (!sx1276_send(&io->radio, p, n))
         return LORA_BUSY;
+    io->t_tx = t;
     io->lora_free_at = t + lora_airtime_ms(n) * (100 / LORA_DUTY);
     return LORA_SENT;
 }
@@ -251,7 +255,7 @@ int io_beacon(const struct io *io, uint8_t out[BEACON_LEN])
 static void motor_poll(struct io *io, uint32_t t)
 {
     float duty = 0;
-    if (!io->lidar_rpm || io->lidar == LIDAR_LD) {
+    if (!io->lidar_rpm || io->lidar == LIDAR_LD || !recent(io->host_seen, io->t_host, t, MOTOR_HOST_MS)) {
         io->lidar_i = 0;
     } else if (!recent(io->lidar_seen, io->t_lidar, t, 300)) {
         io->lidar_i = duty = MOTOR_START;
@@ -263,6 +267,17 @@ static void motor_poll(struct io *io, uint32_t t)
     }
     io->lidar_duty = (uint16_t)(duty < 0 ? 0 : duty > 1000 ? 1000 : duty);
     io->hal->lidar_pwm(io->hal->ctx, io->lidar_duty);
+}
+
+/* a radio that dropped out (a supply dip, a packet that never ends, not there at start-up) is set up again */
+static void radio_poll(struct io *io, uint32_t t)
+{
+    const bool stuck = io->radio.tx && t - io->t_tx >= LORA_TX_MS;
+    if (!io->hal->radio || (!stuck && t - io->t_radio < RADIO_CHECK_MS))
+        return;
+    io->t_radio = t;
+    if (stuck || !io->radio.ok || !sx1276_alive(&io->radio))
+        sx1276_init(&io->radio, io->hal->radio);
 }
 
 void io_poll(struct io *io)
@@ -283,6 +298,8 @@ void io_poll(struct io *io)
     default:
         break;
     }
+
+    radio_poll(io, t);
 
     /* (radio and duty cycle checked first: building the beacon reads the ADC) */
     if (io->beacon_s && t - io->t_beacon >= io->beacon_s * 1000u && io->radio.ok &&

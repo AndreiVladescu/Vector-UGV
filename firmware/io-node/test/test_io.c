@@ -316,6 +316,8 @@ static void test_lidar_motor(void)
     float worst = 0;
     for (int ms = 0; ms < 6000; ms++) {
         b.t++;
+        if (ms % 1000 == 0)
+            host(MSG_LIDAR_RPM, target, 2); /* io_bridge repeats it */
         io_poll(&io);
         rpm += (0.36f * b.pwm - rpm) * 0.001f / 0.3f;
         if (rpm > 60) {
@@ -336,6 +338,16 @@ static void test_lidar_motor(void)
     host(MSG_LIDAR_RPM, (const uint8_t *)"\0\0", 2);
     run(100);
     CHECK_EQ(b.pwm, 0);
+
+    /* the CM5 goes quiet: the motor stops, and starts again with it */
+    host(MSG_LIDAR_RPM, target, 2);
+    run(4900);
+    CHECK(b.pwm > 0);
+    run(200);
+    CHECK_EQ(b.pwm, 0);
+    host(MSG_LIDAR_RPM, target, 2);
+    run(100);
+    CHECK(b.pwm > 0);
 }
 
 /* an LD06/LD19 packet: speed deg/s, angles 0.01 deg, 12 distances from mm0 */
@@ -589,7 +601,8 @@ static void test_lora(void)
     run(5);
 
     /* the next beacon with no fix: the last position, quality 0 */
-    run(31000);
+    for (int i = 0; i < 31000 && b.radio.reg[0x01] != 0x83; i++)
+        run(1);
     sx1276_sim_tick(&b.radio);
     CHECK_EQ(b.radio.sent_count, 3);
     CHECK(b.radio.sent[1] == 1 && b.radio.sent[2] == 0 && (int32_t)get_u32(b.radio.sent + 4) == 444360233);
@@ -610,6 +623,32 @@ static void test_lora(void)
     run(40000);
     sx1276_sim_tick(&b.radio);
     CHECK_EQ(b.radio.sent_count, 3);
+
+    /* a packet that never ends: the radio is set up again and the next one goes out */
+    start(true);
+    host(MSG_LORA_SEND, (const uint8_t *)"lost", 4);
+    run(900);
+    CHECK_EQ(b.radio.reg[0x01], 0x83);
+    run(200);
+    CHECK_EQ(b.radio.reg[0x01], 0x85);
+    run(4000);
+    host(MSG_LORA_SEND, (const uint8_t *)"next", 4);
+    sx1276_sim_tick(&b.radio);
+    CHECK(b.radio.sent_count == 1 && !memcmp(b.radio.sent, "next", 4));
+    run(5);
+
+    /* a supply dip: back on its defaults (FSK, standby), not hearing anything */
+    sx1276_sim_init(&b.radio);
+    run(5100);
+    CHECK_EQ(b.radio.reg[0x01], 0x85);
+    CHECK(labs((long)sx1276_sim_freq(&b.radio) - (long)LORA_FREQ_HZ) < 62);
+
+    /* not answering at start-up, there later */
+    start(false);
+    CHECK(!io.radio.ok);
+    b.radio.present = true;
+    run(5100);
+    CHECK(io.radio.ok && (status().flags & ST_LORA));
 
     /* no radio fitted */
     start(false);
