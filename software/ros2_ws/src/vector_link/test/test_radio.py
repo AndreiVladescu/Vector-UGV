@@ -107,6 +107,9 @@ class TestRadio(unittest.TestCase):
         self.send_for(0.5, channels(arm=True, estop=True))
         self.spin(0.5)
         self.assertEqual(self.calls[:3], ['sentinel', 'wake', 'estop True'])
+        self.calls.clear()
+        self.send_for(2.2, channels(arm=True, estop=True))
+        self.assertIn('estop True', self.calls, 'a held e-stop is repeated')
 
     def test_4_telemetry(self):
         self.battery.publish(BatteryState(voltage=15.4, current=-3.0, percentage=0.7, capacity=8.0))

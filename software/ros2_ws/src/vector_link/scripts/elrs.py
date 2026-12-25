@@ -8,7 +8,8 @@ top speed (throttle, 30-100 %). Switches:
   AUX1 (ch 5)  arm: only then are the sticks sent, on cmd_vel/elrs (the link manager
                gives the radio priority over everything else)
   AUX2 (ch 6)  high = Sentinel (sit down, legs off), back low = wake
-  AUX3 (ch 7)  high = e-stop (gait_node/estop), back low releases it; wake with AUX2 after
+  AUX3 (ch 7)  high = e-stop (gait_node/estop), repeated while it's high; back low releases it;
+               wake with AUX2 after
 Publishes elrs/link (std_msgs/UInt8, link quality %, 0 = lost) at 10 Hz and the link in
 /diagnostics. Sends the battery (from /battery) and the gait mode back as telemetry.
 """
@@ -26,6 +27,8 @@ from std_msgs.msg import String, UInt8, UInt8MultiArray
 from std_srvs.srv import SetBool, Trigger
 
 from vector_link import crsf
+from vector_link.manager import DOWN
+from vector_link.switches import Switches
 
 
 class Elrs(Node):
@@ -40,8 +43,9 @@ class Elrs(Node):
         self.ch_t = 0.0
         self.stats = {}
         self.stats_t = 0.0
-        self.switch = {}
+        self.switch = Switches()
         self.disarmed_seen = False
+        self.up_t = 0.0  # last time the link was up
         self.battery = None
         self.mode = ''
         self.lock = threading.Lock()
@@ -94,33 +98,38 @@ class Elrs(Node):
         return self.ch is not None and now - self.ch_t < 0.5
 
     def on_switch(self, name, high):
-        if self.switch.get(name) == high:
-            return
-        first = name not in self.switch
-        self.switch[name] = high
-        if first and not (name == 'estop' and high):
-            return  # the position at start-up isn't a command, except an e-stop already on
-        if name == 'sentinel':
-            client = self.sentinel if high else self.wake
+        if self.switch.update(name, high):
+            self.get_logger().info(f'{name} {"on" if high else "off"}')
+
+    def send_switches(self, now):
+        for name, high in self.switch.due(now):
+            if name == 'sentinel' and high and self.mode in DOWN:
+                self.switch.answered(name, high, True)
+                continue
+            client = self.estop if name == 'estop' else self.sentinel if high else self.wake
             if client.service_is_ready():
-                client.call_async(Trigger.Request())
-        elif name == 'estop' and self.estop.service_is_ready():
-            self.estop.call_async(SetBool.Request(data=high))
-        self.get_logger().info(f'{name} {"on" if high else "off"}')
+                req = SetBool.Request(data=high) if name == 'estop' else Trigger.Request()
+                client.call_async(req).add_done_callback(
+                    lambda f, name=name, high=high: self.switch.answered(name, high, f.result().success))
 
     def tick(self):
         now = time.monotonic()
         with self.lock:
             ch = list(self.ch) if self.link_ok(now) else None
         if ch is None:
+            self.send_switches(now)
             return
+        if now - self.up_t > 5.0:
+            self.disarmed_seen = False  # gone long enough for the robot to have sat down
+        self.up_t = now
         n = [crsf.normalize(c) for c in ch]
         self.on_switch('sentinel', n[5] > 0.5)
         self.on_switch('estop', n[6] > 0.5)
+        self.send_switches(now)
         if n[4] <= 0.5:  # not armed
             self.disarmed_seen = True
             return
-        if not self.disarmed_seen:  # a radio that connects already armed has to disarm once first
+        if not self.disarmed_seen:  # a radio that connects already armed, or was gone for 5 s, has to disarm first
             return
         db = lambda v: 0.0 if abs(v) < self.deadband else v  # noqa: E731
         speed = 0.3 + 0.7 * (n[2] + 1) / 2
