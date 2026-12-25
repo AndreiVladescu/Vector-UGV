@@ -62,6 +62,8 @@ def encode(mtype, payload=b''):
 class Decoder:
     """Feed it bytes, get (type, payload) for every good message."""
 
+    MAX = 1024  # longer than any message: noise, or the wrong baud rate
+
     def __init__(self):
         self.buf = bytearray()
         self.bad = 0
@@ -70,7 +72,8 @@ class Decoder:
         out = []
         for b in data:
             if b:
-                self.buf.append(b)
+                if len(self.buf) < self.MAX:
+                    self.buf.append(b)
                 continue
             raw, self.buf = bytes(self.buf), bytearray()
             if not raw:

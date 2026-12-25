@@ -176,7 +176,7 @@ class TestIoBridge(unittest.TestCase):
 
     def test_7_bootloader(self):
         cli = self.node.create_client(Trigger, 'io/bootloader')
-        self.assertTrue(cli.wait_for_service(timeout_sec=5))
+        self.assertTrue(self.spin(5, cli.service_is_ready, self.status))  # it only asks an MCU that's talking
         fut = cli.call_async(Trigger.Request())
         self.assertTrue(self.spin(5, fut.done))
         self.assertTrue(fut.result().success)

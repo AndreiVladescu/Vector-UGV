@@ -95,6 +95,12 @@ class IoBridge(Node):
                 self.beacon_s = prm.value
             elif prm.name == 'lidar_model':
                 self.lidar_model = prm.value
+                # the other sensor's direction and range, unless they're set in the same call
+                ld, given = link.LIDAR_MODELS[prm.value] == 1, {q.name for q in params}
+                if 'lidar_clockwise' not in given:
+                    self.turns.clockwise = ld
+                if 'lidar_range_max' not in given:
+                    self.turns.range_max = 12.0 if ld else 6.0
             elif prm.name == 'lidar_clockwise':
                 self.turns.clockwise = prm.value
             elif prm.name == 'lidar_yaw':
@@ -124,6 +130,7 @@ class IoBridge(Node):
             if self.ser is not None:
                 self.ser.close()
                 self.ser = None
+                self.uptime = None
                 self.release_until = time.monotonic() + self.release_s
         if not res.success:
             res.message = f'{self.port} not open'
@@ -154,6 +161,7 @@ class IoBridge(Node):
                 with self.lock:
                     if self.ser is ser:  # not closed on purpose
                         self.ser = None
+                        self.uptime = None  # it may have restarted meanwhile: send the settings again
                         self.get_logger().warn(f'{self.port} lost')
                 time.sleep(0.5)
                 continue
@@ -164,7 +172,8 @@ class IoBridge(Node):
         stamp = self.get_clock().now().to_msg()
         if mtype == link.STATUS and len(p) >= 30:
             st = link.status(p)
-            if self.uptime is None or st['uptime_s'] < self.uptime:
+            # quiet for a while is a restart too: it may be up for longer by now than it was before
+            if self.uptime is None or st['uptime_s'] < self.uptime or time.monotonic() - self.status_t > 3.0:
                 self.get_logger().info(f'IO MCU {st["version"]} up, reset: {st["reset"]}')
                 self.configure()
             self.uptime, self.status, self.status_t = st['uptime_s'], st, time.monotonic()
