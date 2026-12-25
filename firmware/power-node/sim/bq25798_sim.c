@@ -23,6 +23,7 @@ static void defaults(struct bq25798_sim *s)
     put16(s, CHG_IINDPM, 300);
     s->regs[CHG_CTRL0] = 0xA2;
     s->regs[CHG_CTRL1] = 0x85;
+    s->regs[CHG_CTRL2] = 0x40;
     s->regs[CHG_NTC1] = 0x54;
     s->regs[CHG_ADC_CTRL] = 0x30;
 }
@@ -74,6 +75,9 @@ void bq25798_sim_step(struct bq25798_sim *s, uint32_t ms)
         s->wd_expired++;
     }
     bool in = s->vbus;
+    if (in && !s->was_in && (s->regs[CHG_CTRL2] & 0x40))
+        put16(s, CHG_IINDPM, 50); /* D+/D- detection: a plain USB port, 500 mA */
+    s->was_in = in;
     uint8_t st0 = s->regs[CHG_STATUS0] & 0x20;
     if (in) st0 |= 0x0F; /* VBUS, AC1, AC2 present (tied together), power good */
     s->regs[CHG_STATUS0] = st0;

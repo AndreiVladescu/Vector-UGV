@@ -39,6 +39,8 @@ bool bq25798_apply(struct bq25798 *c, const struct charge_settings *s)
                  wr8(c, CHG_CTRL0, 0x82 | (s->enable ? 0x20 : 0)) &&
                  /* backup 80 %, VAC_OVP 26 V (the only step above a 20 V input), watchdog 40 s */
                  wr8(c, CHG_CTRL1, 0x85) &&
+                 /* no D+/D- detection: it would set its own input limit at every plug-in */
+                 wr8(c, CHG_CTRL2, 0x00) &&
                  /* no NTC on the charger: the BMS watches the cell temperatures */
                  wr8(c, CHG_NTC1, 0x55) &&
                  /* ADC on, continuous, 15 bit */
@@ -48,11 +50,12 @@ bool bq25798_apply(struct bq25798 *c, const struct charge_settings *s)
 
 bool bq25798_poll(struct bq25798 *c, struct charger_reading *r)
 {
-    uint8_t st[7], adc[14], vreg[2], ctrl1;
-    if (!rd(c, CHG_STATUS0, st, 7) || !rd(c, CHG_VREG, vreg, 2))
+    uint8_t st[7], adc[14], vreg[2], iin[2], ctrl1;
+    if (!rd(c, CHG_STATUS0, st, 7) || !rd(c, CHG_VREG, vreg, 2) || !rd(c, CHG_IINDPM, iin, 2))
         return false;
     /* WD_STAT, or settings back at their defaults after a charger reset */
-    if (!c->applied || (st[0] & 0x20) || be16(vreg) != c->set.charge_mv / 10) {
+    if (!c->applied || (st[0] & 0x20) || be16(vreg) != c->set.charge_mv / 10 ||
+        be16(iin) != c->set.input_ma / 10) {
         c->resets++;
         if (!bq25798_apply(c, &c->set))
             return false;
