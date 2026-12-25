@@ -12436,7 +12436,7 @@
 				)
 			)
 		)
-		(property "Field5" "2x 10164227-1001A1RLF"
+		(property "Field5" "2x 10164227-1004A1RLF"
 			(at 75.565 19.685 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12446,7 +12446,7 @@
 				)
 			)
 		)
-		(property "Field6" "2x 10164227-1001A1RLF"
+		(property "Field6" "2x 10164227-1004A1RLF"
 			(at -64.135 86.995 0)
 			(hide yes)
 			(show_name no)

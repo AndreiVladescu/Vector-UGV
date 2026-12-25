@@ -15703,7 +15703,7 @@
 				)
 			)
 		)
-		(property "Field5" "2x 10164227-1001A1RLF"
+		(property "Field5" "2x 10164227-1004A1RLF"
 			(at 93.345 97.155 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -15713,7 +15713,7 @@
 				)
 			)
 		)
-		(property "Field6" "2x 10164227-1001A1RLF"
+		(property "Field6" "2x 10164227-1004A1RLF"
 			(at 93.345 94.615 0)
 			(hide yes)
 			(show_name no)
@@ -17056,7 +17056,7 @@
 				)
 			)
 		)
-		(property "LCSC Part" "C22371297"
+		(property "LCSC Part" "C2286"
 			(at 272.415 228.6 90)
 			(hide yes)
 			(show_name no)
@@ -17067,7 +17067,7 @@
 				)
 			)
 		)
-		(property "MPN" "PSC-1608U52GC-G4"
+		(property "MPN" "KT-0603R"
 			(at 272.415 228.6 90)
 			(hide yes)
 			(show_name no)
