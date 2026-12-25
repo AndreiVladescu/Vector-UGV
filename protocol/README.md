@@ -40,6 +40,7 @@ Config ops: 0 read, 1 write, 2 save to flash, 3 calibrate (value 0 full, 1 limit
 | 19 | leg: uptime, s (read only) | |
 | 20, 21 | leg: VBAT / 6V0 divider correction, 0.8–1.2 | ×10⁴ |
 | 22 | leg: current amp zero, mA, measured while off (read only) | |
+| 23 | leg: ID jumpers, side << 2 \| position (read only) | |
 
 Joint writes, save and defaults answer busy unless the leg is off or faulted (servos unpowered); the leg-wide corrections can be written any time. An e-stop (pin or SYNC flag) also ends a calibration or self-test, which then replies done, as failed.
 

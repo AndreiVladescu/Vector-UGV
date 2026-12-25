@@ -2,7 +2,7 @@
 
 Versatile Edge Compute & Terrain Observation Robot. An 18-DOF hexapod built as an open research platform: a smart controller per leg on CAN, a CM5 carrier, a camera and SDR payload, and ELRS / Wi-Fi / 4G links. Entry for the PCBWay 9th Project Design Contest (Robotics), deadline 2027-01-24.
 
-The main idea is "Sentinel Stance". The robot walks to a spot, lowers its body to the ground and cuts power to all servos. It then sits there for hours as a low-power sensor node (camera, SDR, GNSS, 4G). To get up again it powers the legs one at a time, starting each servo at the angle it actually measures, so nothing jerks.
+The main idea is "Sentinel Stance". The robot walks to a spot, lowers its body to the ground and cuts power to all servos. It then sits there for hours as a low-power sensor node (camera, SDR, GNSS, 4G). To get up again it powers the legs, starting each servo at the angle it actually measures, so nothing jerks.
 
 Constraints: low budget. PCBs and stencils come from JLCPCB (their standard rules) and I assemble them myself. All mechanical parts are printed (PETG, TPU feet) and designed in Fusion 360. ICs come from Mouser.
 

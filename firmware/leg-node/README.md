@@ -42,8 +42,6 @@ Leg ID: jumpers to 3V3, read with the internal pull-downs. Two per cell give its
 
 Clocks: the C0 has no PLL, so the core runs from HSI48 (48 MHz, divider 1) and FDCAN from the 40 MHz crystal (20 time quanta per bit at 1 Mbit/s; 25 MHz also works, `-DSIDE_HSE=25000000`). HSI alone is ±1 %, too loose for CAN between six nodes. TIM1 runs at 1 MHz (prescaler 47, period 19999), so pulse widths are set in µs. The ADC must use a clock divider: CubeMX shows 48 MHz, above the C0's ADC limit.
 
-The schematic still needs the ADC_VBAT and ADC_6V0 dividers, and the pot inputs changed to 10k series + 100 nF (see `docs/servos.md`).
-
 ## What the leg does
 
 - **Off** until the CM5 sends `LEG_CMD` with enable and SYNC is running, and every joint is calibrated.
