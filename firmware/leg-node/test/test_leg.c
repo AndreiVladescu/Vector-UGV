@@ -138,8 +138,8 @@ static void test_protocol(void)
 
 static void test_leg_id(void)
 {
-    /* straps = side << 2 | position; the right board is turned 180°, so it counts backwards */
-    const uint8_t want[8] = {0, 1, 2, 3, 0, 6, 5, 4};
+    /* straps = rear << 2 | position: front board R1, R2, L1, rear board L2, R3, L3 */
+    const uint8_t want[8] = {0, 4, 5, 1, 0, 2, 6, 3};
     for (uint8_t s = 0; s < 8; s++)
         CHECK(leg_node_from_straps(s) == want[s]);
 }

@@ -169,7 +169,7 @@ def describe(info):
 def straps(v):
     if v is None or v == 0xff:
         return 'leg ID set at build time'
-    return f'ID jumpers {"right" if v & 4 else "left"} position {v & 3}' + (' (not set!)' if v & 3 == 0 else '')
+    return f'ID jumpers {"rear" if v & 4 else "front"} board, cell {"?ABC"[v & 3]}' + (' (not set!)' if v & 3 == 0 else '')
 
 
 def cmd_read(bus, args):

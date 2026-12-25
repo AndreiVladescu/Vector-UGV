@@ -12,14 +12,14 @@ Both ends of a cable use the same footprint and pin order.
 | J-NTC | Pack → Power board | JST-PH 2-pin | 10k cell NTC, taped to the pack |
 | J-USBC | Outside → Power board | USB-C receptacle on the board (GCT USB4125-GF-A), power only | PD charge input, 20 V, the only charge input; see below |
 | J-PWRBTN | Panel → Power board | JST-PH 2-pin | momentary power button |
-| J-LEGPWR-L / -R | Power board → Side board | XT30 (PCB: XT30PW-M on the power board, XT30U-M upright on the side board) | VBAT (~13 A peak each) |
+| J-LEGPWR (×2) | Power board → Side board | XT30 (PCB: XT30PW-M on the power board, XT30U-M upright on the side board) | VBAT (~13 A peak each) |
 | J-SYSPWR | Power board → Carrier | XT30 (PCB: XT30PW-M) | VBAT; the carrier makes 5 V itself |
 | J-USBDEV | Carrier ↔ laptop or Pi supply | USB-C receptacle | CM5 USB 2.0 for rpiboot; VBUS into +5 V through an ideal diode, so a Pi 27 W supply runs the carrier alone |
 | J-SYSCTL | Power board ↔ Carrier | JST-XH 6-pin | the power board's control lines to the carrier; see below |
 | J-CAN (×2) | Carrier ↔ side boards | JST-XH 4-pin; on the side board only J102 (out) is XH, J101 (in) is a 2.54 mm 1×04 header, glued | CANH, CANL, GND, ESTOP_N |
-| J-CAN (power) | Side board R → Power board | JST-XH 4-pin both ends, the J-CAN pinout (side board J102, power board J101) | the power MCU at the end of the bus, and ESTOP_N |
-| J-SERVO (×9 per side) | Side board → servo | 2.54 mm header 1×04, three separate strips per leg 2.6 mm apart, glued | GND, V+ (6 V), PWM, POT |
-| J-TOF (×3 per side) | Side board → ToF | 2.54 mm header 1×04 | 3V3, GND, SDA, SCL |
+| J-CAN (power) | Rear side board → Power board | JST-XH 4-pin both ends, the J-CAN pinout (side board J102, power board J101) | the power MCU at the end of the bus, and ESTOP_N |
+| J-SERVO (×9 per board) | Side board → servo | 2.54 mm header 1×04, three separate strips per leg 2.6 mm apart, glued | GND, V+ (6 V), PWM, POT |
+| J-TOF (×3 per board) | Side board → ToF | 2.54 mm header 1×04 | 3V3, GND, SDA, SCL |
 | J-SWD (per MCU) | Debug | side board: 1 mm pads for PCBite probes (SWDIO, SWCLK, NRST) plus one shared 2.54 mm 1×02 (3V3, GND) per board; carrier and power board: TC2050 | SWDIO, SWCLK, NRST, 3V3, GND |
 | J-SWDREC | Carrier → any MCU | 1.27 mm 2×5 | CM5 GPIO SWD recovery |
 | J-ELRS | Carrier → receiver | JST-GH 4-pin | 5 V, GND, TX, RX |
@@ -35,10 +35,10 @@ Board-to-board cables are JST-XH (2.5 mm, horizontal headers). JST-GH stays only
 ## CAN bus
 
 ```
-[120Ω] L3 ─ L2 ─ L1 ── J-CAN ── CARRIER (pass-through) ── J-CAN ── R1 ─ R2 ─ R3 ── J-CAN (power) ── POWER BOARD [120Ω]
+[120Ω] front side board (R1, L1, R2) ── J-CAN ── CARRIER (pass-through) ── J-CAN ── rear side board (L2, L3, R3) ── J-CAN (power) ── POWER BOARD [120Ω]
 ```
 
-The power board is always the last one: its 120 Ω (R115) is fixed, and it plugs into side board R's CAN out. The other end is side board L, with its jumper JP109 closed. JP109 on side board R stays open. The bus and ESTOP_N need the whole chain plugged in: without side board R the power MCU is off the bus.
+The power board is always the last one: its 120 Ω (R115) is fixed, and it plugs into the rear side board's CAN out. The other end is the front side board, with its jumper JP109 closed. JP109 on the rear one stays open. The bus and ESTOP_N need the whole chain plugged in: without the rear side board the power MCU is off the bus.
 
 J-CAN pinout (JST-XH 4-pin):
 
@@ -111,15 +111,15 @@ Each leg cell reads three solder jumpers to 3V3 as GPIOs with the internal pull-
 
 | Bit | MCU pin | Jumpers | Meaning |
 |---|---|---|---|
-| POS0, POS1 | PB3, PB8 | two per cell, set once on the root sheet | the cell's position: 01 = cell A (next to the CAN-in connector), 10 = B, 11 = C (outer end); 00 = not set |
-| SIDE | PB9 | JP107, one per board, shared by its three cells | open = left board, bridged = right board |
+| POS0, POS1 | PB3, PB8 | two per cell, set once on the root sheet | the cell: 01 = A, 10 = B, 11 = C, as bridged on the board from the factory; 00 = not set |
+| SIDE | PB9 | JP107, one per board, shared by its three cells | open = front board, bridged = rear board |
 
-The right board is the same PCB turned 180°, so its cell A sits at the other end of the body and the order runs backwards (`leg_node_from_straps()` in `firmware/leg-node/src/leg_id.h`):
+Both boards lie across the hull facing the same way, and each cell drives the leg nearest to it (`leg_node_from_straps()` in `firmware/leg-node/src/leg_id.h`). The cells sit in the order A, C, B, and the leg names are printed next to them:
 
-| Board | Cell A | Cell B | Cell C |
+| Board | Cell A | Cell C | Cell B |
 |---|---|---|---|
-| Left (JP107 open) | L1, node 0x1 | L2, node 0x2 | L3, node 0x3 |
-| Right (JP107 bridged) | R3, node 0x6 | R2, node 0x5 | R1, node 0x4 |
+| Front (JP107 open) | R1, node 0x4 | L1, node 0x1 | R2, node 0x5 |
+| Rear (JP107 bridged) | L2, node 0x2 | L3, node 0x3 | R3, node 0x6 |
 
 The power board is node 0x7, fixed in its firmware. Position 00 keeps a leg off with a config fault; `leg_config.py read` shows the raw jumpers.
 
