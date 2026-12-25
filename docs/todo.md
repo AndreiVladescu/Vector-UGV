@@ -24,3 +24,8 @@
 - Carrier, 5 V OR-ing: with a PC on the rpiboot USB-C and the buck running, the higher source feeds the whole rail, and the buck sits at 4.99 V. Raise it to about 5.1 V (R504 75k) if a PC port ever trips.
 - Body, still to design: a cover on the reinforcement plate, 43 mm high inside and following the plate's outline (a plain 192 × 110 box hits the coxa servos). The side boards lie side by side on the floor (34.5 of 35 mm with plugs); the power board and, above it, the carrier go under the cover (40.8 mm with plugs and a 12 mm CM5 cooler) and need a mounting plate, since the reinforcement plate is open in the middle. The nose board stands in front of the cover, above the coxa servos. The carrier's XT30 lead needs a 6 mm bulge or a tight bend, and the USB-C ports are 17–59 mm from the cover, so they need panel extensions. Battery under the belly: 111 × 65 × 37 mm leaves about 21 mm to the ground in the CAD pose.
 - XT60 / XT30 aren't on Mouser: order from TME.
+
+## Contest
+
+- Submission closes 2027-01-24 (no time zone given, so a day early). Judged on design 30 %, practical impact 30 %, documentation 25 % and votes 15 %, so put the project page up early and update it.
+- `contest/entry.md` is the text. Still to add: board renders and photos, the 3D model, Gerbers and BOMs, a video (walking, sentinel, waking up), measured power in place of the estimates.
