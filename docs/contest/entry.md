@@ -1,6 +1,10 @@
-# V.E.C.T.O.R.: a hexapod that walks somewhere, lies down and keeps watch
+# V.E.C.T.O.R.: a six-legged robot that walks out, lies down and keeps watch
 
 Theme: Robotics.
+
+## Elevator pitch
+
+V.E.C.T.O.R. is an open-source hexapod for outdoor work. It walks to a spot, lowers itself to the ground and turns its legs off, then keeps watch with its camera, lidar and radio on a fraction of the power. Ordinary hobby servos can't tell you where they are, so I added one wire to each and designed a controller for every leg. That lets it get back up smoothly, without the usual servo jerk. It has 18 servos, a Raspberry Pi CM5 and four custom PCB designs, all open for anyone to build on.
 
 ## Description
 

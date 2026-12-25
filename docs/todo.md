@@ -34,4 +34,4 @@
 ## Contest
 
 - Submission closes 2027-01-24 (no time zone given, so a day early). Judged on design 30 %, practical impact 30 %, documentation 25 % and votes 15 %, so put the project page up early and update it.
-- `docs/contest/entry.md` is the text. Still to add: board renders and photos, the 3D model, Gerbers and BOMs, a video (walking, sentinel, waking up), measured power in place of the estimates.
+- `docs/contest/entry.md` is the text. The pictures are in `docs/img/`: `robot-*` and, for each board, `board-*` (angled, top, bottom); the connectors and some chips in them are simplified shapes. Still to add: photos, a build tutorial with photos of each step (order in `mechanical/README.md`), the 3D model, Gerbers and BOMs, a video (walking, sentinel, waking up), measured power in place of the estimates.
