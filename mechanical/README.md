@@ -16,6 +16,6 @@ The free Fusion licence allows 10 editable documents, so keep most parts as inte
 The STLs lie the way they print, without supports: PETG, 0.4 mm nozzle, 4 walls, 40 % infill (25 % for the cover and nose pod). Walls are 2 mm where they carry load and at least 1.15 mm elsewhere, so turn on thin-wall or variable line width. The largest, the mounting plate, is 191 × 111 mm.
 
 - M3 screws bite into the 3.1 mm holes; loaded joints take captive M3 nuts, pressed in before assembly. The boards sit on M2.5 heat-set inserts.
-- `lead_stand_leg_a` to `_f` differ, one per leg; they and the tie bridges are glued on.
+- `lead_stand_L1` to `_R3` differ, one per leg; they and the tie bridges are glued on.
 - `dome_*`, `module_*`: only for the module mount.
 - Not printed yet. Start with `hull_cover`, a small part with four screws, and check the holes on it.
