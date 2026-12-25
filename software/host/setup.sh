@@ -7,7 +7,8 @@
 #   "" = none); LTE_AT=/dev/ttyUSB2 for a USB modem's signal ("" = default, don't ask it)
 #   LTE=/dev/ttyAMA4: the A7670E plug-in board over PPP (on the carrier), with LTE_APN=<apn>
 #   ("" = what the modem has), LTE_BAUD=921600, LTE_PWRKEY=low|high|none (how GPIO17 starts it)
-#   On the carrier: IO=/dev/ttyAMA2 (the IO MCU on UART2) with ELRS=io and GNSS="", IMU=true,
+#   CARRIER=true (default on a CM5) for the carrier: its CAN controller, the power board's shutdown lines and, as
+#   defaults, IO=/dev/ttyAMA2 (the IO MCU on UART2), ELRS=io, GNSS="", IMU=true.
 #   LIDAR_MODEL=lds02rr (default) or ld06 / ld19
 #   DEMO=true: the operator page demo instead of the robot (no hardware needed)
 #   CAMERA_NETS=boxes=a.rpk,masks=b.rpk: the networks the operator page switches between (and off);
@@ -15,12 +16,31 @@
 #   CAMERA_NET: the one to start with, a name from that list, an .rpk or a name from
 #   /usr/share/imx500-models (else ssd_mobilenetv2_fpnlite_320x320_pp); YOLO on the CPU only
 #   stands in. "" = YOLO on the CPU for every frame
+# What is set here is kept in /etc/vector.setup, so a rerun only needs what changes.
 # Installs: Docker (with a sane open-files limit), CAN bring-up, the camera service, the
 # stack as a systemd service, and the hardware watchdog. Images are built separately.
 set -euo pipefail
 [[ $EUID == 0 ]] || { echo "run with sudo"; exit 1; }
 
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
+SAVED=/etc/vector.setup
+given=()
+for v in CARRIER CAN PROFILES CAMERA_WIDTH CAMERA_HEIGHT CAMERA_NET CAMERA_NETS GNSS NAV LINKS ELRS \
+         LTE_AT LTE LTE_APN LTE_BAUD LTE_PWRKEY IO LIDAR_MODEL IMU DEMO; do
+    if [[ -v $v ]]; then
+        given+=("$v=${!v@Q}")
+    elif [[ -f $SAVED ]] && line=$(grep "^$v=" "$SAVED"); then
+        eval "$line"
+        given+=("$line")
+    fi
+done
+printf '%s\n' "${given[@]}" > "$SAVED"
+if [[ ! -v CARRIER ]]; then
+    CARRIER=$(grep -qs 'Compute Module 5' /proc/device-tree/model && echo true || echo false)
+fi
+if [[ $CARRIER == true ]]; then
+    IO=${IO-/dev/ttyAMA2} ELRS=${ELRS-io} GNSS=${GNSS-} IMU=${IMU:-true}
+fi
 CAN=${CAN:-can0}
 PROFILES=${PROFILES:-vision}
 # capture size, also the stream's. Its shape picks a centred band of the sensor at full width, which
@@ -68,6 +88,7 @@ if [[ "$(cat /etc/docker/daemon.json 2>/dev/null)" != "$DAEMON" ]]; then
 fi
 
 cat > /etc/vector.env <<E
+# written by software/host/setup.sh: give it the setting to keep a change through the next run
 CAN_INTERFACE=$CAN
 COMPOSE_PROFILES=$PROFILES
 CAMERA_WIDTH=$CAMERA_WIDTH
@@ -98,6 +119,15 @@ if [[ ( -n $IO || ( -n $ELRS && $ELRS != io ) ) && -f $BOOT_CFG ]] && ! grep -q 
     echo "UART2 enabled in $BOOT_CFG: reboot for /dev/ttyAMA2"
 fi
 
+# The carrier: MCP251863 on SPI1 (CE0 GPIO18, INT GPIO16, 40 MHz crystal) as can0, and the power
+# board's J-SYSCTL lines: SHUTDOWN_REQ_N on GPIO22, HALTED on GPIO23 (high once Linux has stopped)
+if [[ $CARRIER == true && -f $BOOT_CFG ]]; then
+    for o in spi1-1cs,cs0_spidev=off mcp251xfd,spi1-0,oscillator=40000000,interrupt=16 \
+             gpio-shutdown,gpio_pin=22 gpio-poweroff,gpiopin=23; do
+        grep -qxF "dtoverlay=$o" "$BOOT_CFG" || { echo "dtoverlay=$o" >> "$BOOT_CFG"; echo "$o added to $BOOT_CFG: reboot"; }
+    done
+fi
+
 # A USB A7670E (RNDIS / ECM) shows up as a wired interface, which NetworkManager would put
 # ahead of Wi-Fi. Match it by driver and give it a higher route metric: Wi-Fi first, LTE
 # when there's no Wi-Fi.
@@ -126,8 +156,8 @@ fi
 # LTE over PPP on the A7670E plug-in board (J801: UART4 on GPIO12 TX / 13 RX, PWRKEY GPIO17,
 # SLEEP GPIO27). lte_modem.py powers it, sets the UART and the APN and waits for the network
 # before every dial; pppd holds the UART while the link is up and systemd redials when it drops.
-# Wi-Fi stays first (LTE's default route has metric 700); DNS over LTE only when nothing else
-# gives any. /run/vector/lte.json has the last signal reading for link_manager.
+# Wi-Fi stays first (LTE's default route has metric 700). Public DNS servers, only when nothing
+# else gives any: with usepeerdns Debian's own hook would put the carrier's ahead of Wi-Fi's. /run/vector/lte.json has the last signal reading for link_manager.
 if [[ -n $LTE ]]; then
     command -v pppd >/dev/null || apt-get install -y ppp
     if [[ $LTE == /dev/ttyAMA4 && -f $BOOT_CFG ]] && ! grep -q '^dtoverlay=uart4-pi5' "$BOOT_CFG"; then
@@ -157,7 +187,6 @@ nocrtscts
 lock
 noauth
 noipdefault
-usepeerdns
 noipv6
 maxfail 1
 lcp-echo-interval 10
@@ -166,10 +195,10 @@ P
     cat > /usr/local/bin/vector-lte-dns <<'D'
 #!/bin/sh
 # DNS over LTE only while nothing else gives any: NetworkManager rewrites resolv.conf without
-# nameservers when Wi-Fi goes; pppd keeps the peer's in /etc/ppp/resolv.conf
+# nameservers when Wi-Fi goes, and with Wi-Fi's when it's back
 ls -d /sys/class/net/ppp* >/dev/null 2>&1 || exit 0
 grep -q '^nameserver' /etc/resolv.conf 2>/dev/null && exit 0
-grep '^nameserver' /etc/ppp/resolv.conf >> /etc/resolv.conf 2>/dev/null || true
+printf 'nameserver 1.1.1.1\nnameserver 9.9.9.9\n' >> /etc/resolv.conf
 D
     cat > /usr/local/bin/vector-lte-state <<'S'
 #!/usr/bin/python3
@@ -211,6 +240,8 @@ StartLimitIntervalSec=0
 ExecStartPre=/usr/bin/python3 $REPO/software/host/lte_modem.py --port $LTE --baud $LTE_BAUD --apn=$LTE_APN --pwrkey-active $LTE_PWRKEY
 ExecStart=/usr/sbin/pppd call vector-lte nodetach
 ExecStopPost=/usr/local/bin/vector-lte-state down
+# finding the modem (up to 80 s with a power cycle) and 90 s of waiting for the network
+TimeoutStartSec=240
 Restart=always
 RestartSec=10
 [Install]
@@ -250,10 +281,14 @@ cat > /etc/systemd/system/vector-can.service <<U
 [Unit]
 Description=Leg bus (CAN) up
 Before=vector-stack.service
+StartLimitIntervalSec=0
 [Service]
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/local/bin/vector-can-up
+# a CANable plugged in later is picked up
+Restart=on-failure
+RestartSec=5
 [Install]
 WantedBy=multi-user.target
 U
@@ -278,7 +313,8 @@ U
 cat > /etc/systemd/system/vector-stack.service <<U
 [Unit]
 Description=Robot stack (docker compose)
-Requires=docker.service vector-can.service
+Requires=docker.service
+Wants=vector-can.service
 After=docker.service vector-can.service network-online.target
 [Service]
 Type=oneshot
@@ -318,12 +354,14 @@ grep -q 'fsck.repair=yes' /boot/firmware/cmdline.txt 2>/dev/null || sed -i 's/$/
 
 systemctl daemon-reload
 systemctl daemon-reexec
-systemctl enable --now vector-can.service vector-camera.service
-systemctl enable vector-stack.service
+systemctl enable vector-can.service vector-camera.service vector-stack.service
+# restart, so new settings count; no CAN interface yet (before the reboot, or no CANable) isn't fatal
+systemctl restart vector-camera.service || true
+systemctl restart vector-can.service || echo "$CAN isn't there yet: vector-can keeps trying"
 # the images come from firstboot.sh or a manual build; without them compose would try Docker Hub
 if docker image inspect vector >/dev/null 2>&1; then
     systemctl restart vector-stack.service
 else
     echo "no vector image yet: build it, then systemctl start vector-stack"
 fi
-echo "done: CAN=$CAN, profiles=$PROFILES, GNSS=${GNSS:-none}, nav=$NAV, links=$LINKS, ELRS=${ELRS:-none}, IO=${IO:-none}, LTE=${LTE:-none}, IMU=$IMU, demo=$DEMO; status: systemctl status vector-stack"
+echo "done: CAN=$CAN, profiles=$PROFILES, GNSS=${GNSS:-none}, nav=$NAV, links=$LINKS, ELRS=${ELRS:-none}, IO=${IO:-none}, LTE=${LTE:-none}, IMU=$IMU, carrier=$CARRIER, demo=$DEMO; status: systemctl status vector-stack"

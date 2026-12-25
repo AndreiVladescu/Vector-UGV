@@ -34,6 +34,7 @@ while (($#)); do
     esac
 done
 home=$(getent passwd "${SUDO_USER:-$USER}" | cut -d: -f6)
+[[ -z $key || -f $key ]] || { echo "no such SSH key: $key"; exit 1; }
 for k in "$key" "$home/.ssh/id_ed25519.pub" "$home/.ssh/id_rsa.pub"; do
     [[ -n $k && -f $k ]] && { key=$k; break; }
 done
@@ -89,7 +90,8 @@ else
 fi
 # (LFS filters off: hardware/ has Git LFS files, and git-lfs may not be installed)
 (cd "$REPO" && echo "$(git rev-parse --short HEAD)$(git -c filter.lfs.process= -c filter.lfs.clean=cat -c filter.lfs.required=false status --porcelain -- firmware protocol software docs | grep -q . && echo ' + local changes')") > "$work/VERSION"
-(cd "$REPO" && git ls-files -co --exclude-standard -- firmware protocol software docs) > "$work/files"
+(cd "$REPO" && git ls-files -co --exclude-standard -- firmware protocol software docs .dockerignore |
+    while IFS= read -r f; do if [[ -e $f ]]; then echo "$f"; fi; done) > "$work/files"  # not the deleted ones
 tar -czf "$work/vector.tar.gz" -C "$REPO" -T "$work/files" -C "$work" VERSION
 for f in user-data meta-data network-config vector.tar.gz; do
     mcopy -o "${mt[@]}" "$work/$f" "::$f"

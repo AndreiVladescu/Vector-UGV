@@ -159,7 +159,7 @@ The systems panel also has Save black box and Calibrate legs. `blackbox.py` (alw
 
 `elrs.py` reads an ExpressLRS receiver in CRSF mode (420000 baud) on UART2 (GPIO4 TX, GPIO5 RX, `/dev/ttyAMA2`) on the Pi; on the carrier the receiver hangs off the IO MCU and `elrs_port:=io` takes its frames from `io_bridge`. Mode 2: right stick forward / sideways, left stick sideways turns and up / down sets the top speed (30-100 % of 0.1 m/s). AUX1 arms, AUX2 high sits down (low wakes), AUX3 high is the e-stop. The handset shows the battery (voltage, current, used mAh, %) and the gait mode as telemetry. Set the receiver to failsafe "no pulses", so a lost link stops the sticks.
 
-On the carrier the LTE modem is the A7670E plug-in board on J801: UART4 (`/dev/ttyAMA4`), PWRKEY on GPIO17, SLEEP on GPIO27, no RTS/CTS. `sudo LTE=/dev/ttyAMA4 LTE_APN=<apn> software/host/setup.sh` enables UART4, installs ppp and the `vector-lte` service. Before every dial `host/lte_modem.py` wakes the modem (a PWRKEY pulse if it doesn't answer; `LTE_PWRKEY=high` if the board inverts the pin, `none` if it starts by itself), moves it from 115200 to `LTE_BAUD` (921600), checks the SIM, sets the APN and waits up to 90 s for the network; then pppd dials `*99***1#`, and systemd dials again 10 s after the link drops. The default route over LTE has metric 700, so Wi-Fi stays first; DNS goes over LTE only when nothing else gives any. pppd holds the only UART, so the signal in `/diagnostics` (`links: lte`) is the reading from the last dial, kept in `/run/vector/lte.json`; `journalctl -u vector-lte` shows the AT exchange and the PPP log. 921600 baud is about 90 kB/s: enough for control, telemetry and a small video stream, not for full video.
+On the carrier the LTE modem is the A7670E plug-in board on J801: UART4 (`/dev/ttyAMA4`), PWRKEY on GPIO17, SLEEP on GPIO27, no RTS/CTS. `sudo LTE=/dev/ttyAMA4 LTE_APN=<apn> software/host/setup.sh` enables UART4, installs ppp and the `vector-lte` service. Before every dial `host/lte_modem.py` wakes the modem (out of a call left open by a reset, at any common speed, then a PWRKEY pulse if it still doesn't answer, and a power cycle as the last resort; `LTE_PWRKEY=high` if the board inverts the pin, `none` if it starts by itself), moves it from 115200 to `LTE_BAUD` (921600), checks the SIM, sets the APN and waits up to 90 s for the network; then pppd dials `*99***1#`, and systemd dials again 10 s after the link drops. The default route over LTE has metric 700, so Wi-Fi stays first; public DNS servers are used only when nothing else gives any. pppd holds the only UART, so the signal in `/diagnostics` (`links: lte`) is the reading from the last dial, kept in `/run/vector/lte.json`; `journalctl -u vector-lte` shows the AT exchange and the PPP log. 921600 baud is about 90 kB/s: enough for control, telemetry and a small video stream, not for full video.
 
 A USB A7670E (RNDIS / ECM) is a wired interface to Linux instead; `setup.sh` adds a NetworkManager profile that matches it by driver and puts it behind Wi-Fi the same way, and `LTE_AT=/dev/ttyUSB2` gives its signal (the AT port number can differ; `AT+CSQ` is plain 3GPP). Its APN and USB mode are set once with its own AT commands, see SIMCom's A76XX documents.
 
@@ -197,7 +197,7 @@ On the desktop there's no video; the page shows NO VIDEO until a stream answers.
 
 The robot view draws the CAD model seen from above (`vector_description/config/silhouette.json`, written by `tools/cad_urdf.py` with the URDF, about 14 kB gzipped), moved by the real joint angles; without that file it falls back to lines. The 3D button on that card shows the CAD model in 3D instead (`robot3d.json`, the meshes simplified on a 2 mm grid: 87k triangles, about 460 kB gzipped, loaded with three.js only when opened); drag to look around, `?view=3d` opens the page in it. Without WebGL or the file it stays 2D.
 
-On the Pi (or the robot) in Docker: `DEMO=true` in `/etc/vector.env` (or `sudo DEMO=true software/host/setup.sh`) makes the robot container start the demo instead, `DEMO_GNSS_SCALE` sets the scale (default 20). `sudo systemctl restart vector-stack`, then `http://<pi>:8080`; with the vision profile the page also shows the camera with YOLO. `DEMO=false` and another restart go back to the robot.
+On the Pi (or the robot) in Docker: `sudo DEMO=true software/host/setup.sh` (or `DEMO=true` in `/etc/vector.env` until the next setup) makes the robot container start the demo instead, `DEMO_GNSS_SCALE` sets the scale (default 20). `sudo systemctl restart vector-stack`, then `http://<pi>:8080`; with the vision profile the page also shows the camera with YOLO. `DEMO=false` and another restart go back to the robot.
 
 ## Carrier IO MCU and IMU
 
@@ -210,7 +210,7 @@ ros2 param set /io_bridge lidar_rpm 0                      # LDS02RR motor off (
 ros2 run vector_io io_flash.py io-node.bin                 # new IO firmware through the ROM bootloader
 ```
 
-`imu_node.py` reads the LSM6DSV16X (0x6A) and the MMC5983MA (0x30) on I2C1 and publishes `imu` with the orientation in ENU, fused from gyro, accelerometer and compass, and `mag`. Keep the robot still for the first 2 s (gyro bias). `imu_axes` / `mag_axes` map each chip onto `base_link` and `declination_deg` (6 for Bucharest) turns magnetic north into true north. Calibrate the compass once it sits in the robot: `ros2 service call /imu/calibrate_mag std_srvs/srv/Trigger`, then turn the robot through every orientation for 30 s and copy the logged `mag_offset` / `mag_scale` into the launch parameters. In the container: `IO_PORT=/dev/ttyAMA2`, `ELRS_PORT=io` and `IMU=true` in `/etc/vector.env`.
+`imu_node.py` reads the LSM6DSV16X (0x6A) and the MMC5983MA (0x30) on I2C1 and publishes `imu` with the orientation in ENU, fused from gyro, accelerometer and compass, and `mag`. Keep the robot still for the first 2 s (gyro bias). `imu_axes` / `mag_axes` map each chip onto `base_link` and `declination_deg` (6 for Bucharest) turns magnetic north into true north. Calibrate the compass once it sits in the robot: `ros2 service call /imu/calibrate_mag std_srvs/srv/Trigger`, then turn the robot through every orientation for 30 s; the correction is kept in `~/.ros/state/compass.json` (`/var/lib/vector/state` on the host in Docker). The axes and the declination are in `vector_imu/config/imu.yaml`. On a CM5 `software/host/setup.sh` turns all of this on (`CARRIER=true`), with the carrier's CAN controller and the power board's shutdown lines.
 
 ## On the robot (Docker)
 
@@ -236,11 +236,11 @@ Measured on a Pi 5 2 GB (`software/tools/`): the stack uses 481 MB system-wide, 
 To make a fresh Pi OS install start everything on its own, run once from the repo root:
 
 ```sh
-sudo software/host/setup.sh                                  # real legs on can0, vision on
+sudo software/host/setup.sh                                  # real legs on can0, vision on; on a CM5 also the carrier's parts
 sudo CAN=vcan0 PROFILES=sim,vision software/host/setup.sh    # bench, with sim_legs
 ```
 
-It installs Docker (default nofile 65536, logs to journald) and adds `vector-can` (can0 at 1 Mbit/s or vcan0), `vector-camera` (rpicam-vid) and `vector-stack` (`docker compose up -d`), and arms the hardware watchdog at 15 s. Settings live in `/etc/vector.env`. From power-on on the Pi 5 (NVMe): Linux ready in 10.7 s, legs active at 13.3 s, first YOLO result at about 18 s.
+It installs Docker (default nofile 65536, logs to journald) and adds `vector-can` (can0 at 1 Mbit/s or vcan0), `vector-camera` (rpicam-vid) and `vector-stack` (`docker compose up -d`), and arms the hardware watchdog at 15 s. Settings given to it are kept in `/etc/vector.setup`, so a rerun only needs what changes; it writes `/etc/vector.env` from them. From power-on on the Pi 5 (NVMe): Linux ready in 10.7 s, legs active at 13.3 s, first YOLO result at about 18 s.
 
 ### A card for the robot (CM5 on microSD)
 

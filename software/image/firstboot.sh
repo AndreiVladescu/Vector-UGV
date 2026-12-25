@@ -16,6 +16,7 @@ docker build -f software/vision/Dockerfile --target export -t vector-yolo-export
 docker run --rm -e SIZES=320 -v docker_models:/models vector-yolo-export
 docker rmi vector-yolo-export
 docker builder prune -af
+docker compose -f software/docker/compose.yaml pull mediamtx  # so the first start needs no internet
 
 touch /var/lib/vector-firstboot-done
 reboot
