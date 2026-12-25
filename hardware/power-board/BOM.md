@@ -71,6 +71,9 @@ Parts shared with the side boards (the NTC, BAT54J) use the same MPN. Passives h
 | Qty | Part | Value / MPN | Package | ~€ | Notes |
 |---|---|---|---|---|---|
 | 1 | Pack TVS | SMBJ18A | SMB | 0.30 | D202, unidirectional, cathode on PACK+; after the pack FETs; same as the side boards (TPS56A37 is 32 V abs max); LCSC C10212 |
+| 1 | Pack input TVS | SMBJ18A | SMB | 0.30 | D208 on the back, BAT+ to BAT-: takes the overshoot when the pack is plugged in or cut off under load |
+| 1 | 3.3 V buck input resistor | 4.7 Ω 0.5 W, HP06W2F470KT5E (UNI-ROYAL) | 1206 | 0.05 | R116: with the TVS it keeps the buck under its 32 V abs max at plug-in; LCSC C414936 |
+| 2 | Gate clamps | 16 V Zener, MMSZ5246BS-7-F (Diodes Inc.) | SOD-323 | 0.10 | D206 on Q201, D207 on Q203: the pack FETs take ±20 V gate to source; LCSC C151819 |
 | 1 | Main fuse | Littelfuse ATO 30 A + FHAC inline holder | cable | 3.00 | in the pack lead |
 | 1 | Bulk cap | 100 µF 35 V, the side boards' part | SMD | 0.60 | |
 | 1 | Pack | XT60PW-M (Amass) | TH | 0.70 | TME; the pack keeps the hooded half |
@@ -79,7 +82,7 @@ Parts shared with the side boards (the NTC, BAT54J) use the same MPN. Passives h
 | 1 | Power button | B2B-PH-K-S (JST) | TH | 0.10 | |
 | 3 | Sides, carrier | XT30PW-M (Amass) | TH | 1.50 | VBAT to both side boards and the carrier; TME |
 | 1 | J-SYSCTL | S6B-XH-A-1 (JST) | TH, horizontal | 0.25 | J102: ESTOP_N and the CM5 control lines to the carrier (`interfaces.md`) |
-| 1 | J-CAN | S4B-XH-A-1 (JST) | TH, horizontal | 0.20 | J101: from side board R's J102, plus ESTOP_N |
+| 1 | J-CAN | S4B-XH-A-1 (JST) | TH, horizontal | 0.20 | J101: from the rear side board's J102, plus ESTOP_N |
 | 4 | Mounting | M2.5 | – | 0.10 | H101, H102 on the left edge, H103, H104 on the two tabs on the right |
 
 About **€35** in parts, plus the PCB (4 layers, 2 oz).

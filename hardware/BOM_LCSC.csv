@@ -12,7 +12,7 @@ C3040385,,3,Changjiang Microelectronics,"3.3 V buck inductor (4.4×4.2 mm, 4.7 �
 C99101,XT30U-M,2,Changzhou Amass,"XT30 plug, straight, soldered upright into the board",side ×2,0.17,47630,0.5,LCSC,not the XT30UPB-M: other footprint
 C30170175,XT30PW-M,4,Changzhou Amass,"XT30 PCB plug, right angle","power ×3, carrier ×1",0.37,1557,0.5,LCSC,saves the TME order for these
 C14486,NUP2105LT1G,3,onsemi,CAN ESD,"side ×2, power ×1",0.08,272850,0.3,LCSC,+ carrier
-C10212,SMBJ18A,3,various,18 V TVS on VBAT,"side ×2, power ×1",0.08,2029,0.3,LCSC,
+C10212,SMBJ18A,4,various,18 V TVS on VBAT and the pack input,"side ×2, power ×2",0.08,2029,0.3,LCSC,
 C4175647,CSS2H-2512R-1L00F,1,Bourns,1 mΩ coulomb-counter shunt,power,0.56,1511,0.5,either,
 C2952489,CYPD3177-24LQXQT,1,Infineon,"USB-PD sink, asks for 20 V",power,1.7,1164,1.9,either,"T = tape and reel, same part"
 C45338514,STM32C092KCT6,8,STMicroelectronics,MCU,"side ×6, power ×1, carrier IO ×1",2.81,25,2.1,Mouser,"cheaper at Mouser, and LCSC stock is only 25"

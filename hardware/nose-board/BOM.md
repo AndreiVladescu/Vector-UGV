@@ -18,6 +18,7 @@ Small 4-layer board in the nose cone: front ToF, compass, and the Pi camera scre
 | 3 | Compass passives | 1 µF VDD, 10 µF CAP, 100k INT pull-down | 0603/0805 | 0.05 | INT is hi-Z until enabled |
 | 1 | Status LED + resistor | any 0603 | 0603 | 0.05 | |
 | 1 | Connector | SM08B-GHS-TB (JST-GH 8) | SMD | 0.60 | J-NOSE |
+| 2 | Mounting | M2 holes H5, H6, brass or nylon screws | PCB | – | H6 is 9.6 mm from the compass: no steel there |
 | 4 | Camera mount | M2 holes, Pi camera module pattern | PCB | – | camera axis parallel to the ToF |
 
 About **€12** in parts, plus the PCB.

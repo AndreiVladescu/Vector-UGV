@@ -14,8 +14,8 @@ Per board = 3 leg cells + shared parts. Small resistors and capacitors are 0402;
 | 1 | CAN transceiver | TCAN332DR | SOIC-8 | 2.15 | 3.3 V-only, which is what the board has (TJA1051T/3 needs 5 V) |
 | 1 | Servo buck | TPS56A37RPAR | VQFN-HR 3×3 | 2.70 | 4.5–28 V in, 10 A, 32 V abs max |
 | 1 | Buck inductor | SRP7050WA-4R7M (Bourns): 4.7 µH, Isat 13.3 A, Irms 10.5 A, 20.5 mΩ max | 7.9×7.3 mm | 1.20 | WEBENCH in `docs/`: 8.8 A peak at 8 A, 520 kHz. Not the Sunlord MWSA0804S: only ~20 % saturation margin over a three-servo stall |
-| 2 | Buck input caps | 15 µF + 1 µF, 35 V X7R | 1206 / 0805 | 0.25 | after the cell fuse |
-| 2 | Buck output caps | 15 µF 16 V X7R | 1206 | 0.25 | plus 100 pF feed-forward across the top feedback resistor |
+| 2 | Buck input caps | 15 µF X5R + 1 µF X7R, 35 V | 1206 / 0805 | 0.25 | after the cell fuse; 22 µF 35 V X5R (TDK C3216X5R1V226M, LCSC C342620) fits too and is better stocked |
+| 2 | Buck output caps | 15 or 22 µF, 16 V or more, X5R | 1206 | 0.25 | plus 100 pF feed-forward across the top feedback resistor |
 | 1 | Bootstrap cap | 100 nF | 0402 | 0.01 | |
 | 1 | Soft-start cap | 22 nF | 0402 | 0.01 | slows the inrush when a leg wakes |
 | 2 | Buck feedback | 90.9k / 10k 1 % (6.0 V from 0.6 V) | 0402 | 0.02 | |
@@ -58,7 +58,7 @@ About **€10 per leg cell**, ICs included.
 | 1 | CAN in (J101) | 2.54 mm pin header 1×04 | TH, vertical | 0.05 | CANH, CANL, GND, ESTOP_N; no room for an XH between J102 and H101, glued |
 | 1 | CAN out (J102) | JST XH 4-pin B4B-XH-A | TH, vertical | 0.20 | same pinout |
 | 1 | CAN ESD | NUP2105LT1G | SOT-23 | 0.30 | both connectors are on the same bus |
-| 1 | CAN termination | 120 Ω + solder jumper | 0402 | 0.01 | JP109: close it on side board L only; the power board terminates the other end |
+| 1 | CAN termination | 120 Ω + solder jumper | 0402 | 0.01 | JP109: close it on the front board only; the power board terminates the other end |
 | 1 | SWD power | 1×02 pin header, 2.54 mm (J104): 3V3, GND | TH | 0.05 | shared by the three cells, for jumper wires |
 | 1 | Mounting hole | M3, H101 | PCB | – | |
 
