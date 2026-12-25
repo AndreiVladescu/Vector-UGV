@@ -25,6 +25,22 @@ Visualization Manager:
       Enabled: true
       Topic:
         Value: /foot_trails
+    - Class: rviz_default_plugins/Map
+      Name: SLAM map
+      Enabled: true
+      Topic:
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Value: /map
+    - Class: rviz_default_plugins/Path
+      Name: Plan
+      Enabled: true
+      Color: 255; 140; 60
+      Line Style: Billboards
+      Line Width: 0.02
+      Topic:
+        Durability Policy: Transient Local
+        Value: /plan
     - Class: rviz_default_plugins/TF
       Name: TF
       Enabled: false
@@ -34,6 +50,9 @@ Visualization Manager:
   Tools:
     - Class: rviz_default_plugins/Interact
     - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/SetGoal
+      Topic:
+        Value: /goal_pose
   Views:
     Current:
       Class: rviz_default_plugins/Orbit

@@ -9,6 +9,7 @@
       [lidar_model:=ld19]                       lds02rr (default), or ld06 / ld19 on J-LIDAR
   imu:=true [imu_bus:=/dev/i2c-1]               LSM6DSV16X and the nose compass: imu, mag
   nav:=true                                     EKFs, navsat_transform, waypoint follower
+      [slam:=true]                              lidar SLAM and goals on its map instead of GNSS
   links:=true [elrs_port:=/dev/ttyAMA2] [lte_at_port:=/dev/ttyUSB2]
       the link manager owns cmd_vel (radio > cmd_vel/teleop > cmd_vel/nav) and sits the robot
       down when every link is gone; teleop then goes to cmd_vel/teleop
@@ -48,6 +49,7 @@ def generate_launch_description():
         DeclareLaunchArgument('can_interface', default_value='can0'),
         DeclareLaunchArgument('rviz', default_value='true'),
         DeclareLaunchArgument('nav', default_value='false'),
+        DeclareLaunchArgument('slam', default_value='false', description='with nav: lidar SLAM instead of GNSS'),
         DeclareLaunchArgument('gnss_port', default_value='', description='serial port of an NMEA receiver'),
         DeclareLaunchArgument('gnss_baud', default_value='115200'),
         DeclareLaunchArgument('io_port', default_value='', description="UART of the carrier's IO MCU"),
@@ -128,7 +130,7 @@ def generate_launch_description():
 
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(bringup, 'launch', 'nav.launch.py')),
-            launch_arguments={'cmd_topic': PythonExpression(
+            launch_arguments={'slam': LaunchConfiguration('slam'), 'cmd_topic': PythonExpression(
                 ["'cmd_vel/nav' if '", LaunchConfiguration('links'), "' == 'true' else 'cmd_vel'"])}.items(),
             condition=IfCondition(LaunchConfiguration('nav'))),
 
@@ -188,6 +190,7 @@ def generate_launch_description():
         Node(
             package='rviz2',
             executable='rviz2',
-            arguments=['-d', os.path.join(bringup, 'rviz', 'sim.rviz')],
+            arguments=['-d', os.path.join(bringup, 'rviz', 'sim.rviz'),
+                       '-f', PythonExpression(["'map' if '", LaunchConfiguration('slam'), "' == 'true' else 'odom'"])],
             condition=IfCondition(LaunchConfiguration('rviz'))),
     ])

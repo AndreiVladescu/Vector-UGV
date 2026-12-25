@@ -2,9 +2,10 @@
 
   ros2 launch vector_bringup sim_gazebo.launch.py            # with the Gazebo window
   ros2 launch vector_bringup sim_gazebo.launch.py gui:=false # headless
-  world:=flat|slope|rough, level:=true for IMU leveling, touchdown:=true for contact-aware steps
+  world:=flat|slope|rough|rooms, level:=true for IMU leveling, touchdown:=true for contact-aware steps
   nav:=true: simulated GNSS, the EKFs and the waypoint follower (nav.launch.py); the ground
   truth then goes to /ground_truth_tf instead of /tf
+  nav:=true slam:=true world:=rooms: lidar SLAM instead of GNSS, goals with rviz's 2D goal button
 """
 import os
 import subprocess
@@ -18,7 +19,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.conditions import IfCondition
 from launch.event_handlers import OnProcessExit
 from launch.events import Shutdown
-from launch.substitutions import Command, LaunchConfiguration
+from launch.substitutions import Command, LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
@@ -97,6 +98,7 @@ def generate_launch_description():
         DeclareLaunchArgument('level', default_value='false'),
         DeclareLaunchArgument('touchdown', default_value='false'),
         DeclareLaunchArgument('nav', default_value='false'),
+        DeclareLaunchArgument('slam', default_value='false', description='with nav: lidar SLAM instead of GNSS'),
 
         OpaqueFunction(function=gazebo),
 
@@ -118,7 +120,7 @@ def generate_launch_description():
 
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(bringup, 'launch', 'nav.launch.py')),
-            launch_arguments={'use_sim_time': 'true', 'declination': '0.0'}.items(),
+            launch_arguments={'use_sim_time': 'true', 'declination': '0.0', 'slam': LaunchConfiguration('slam')}.items(),
             condition=IfCondition(LaunchConfiguration('nav'))),
         Node(
             package='vector_nav',
@@ -145,7 +147,8 @@ def generate_launch_description():
         Node(
             package='rviz2',
             executable='rviz2',
-            arguments=['-d', os.path.join(bringup, 'rviz', 'sim.rviz')],
+            arguments=['-d', os.path.join(bringup, 'rviz', 'sim.rviz'),
+                       '-f', PythonExpression(["'map' if '", LaunchConfiguration('slam'), "' == 'true' else 'odom'"])],
             parameters=[sim_time],
             condition=IfCondition(LaunchConfiguration('rviz'))),
     ])
