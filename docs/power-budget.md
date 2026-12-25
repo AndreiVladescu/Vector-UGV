@@ -13,7 +13,7 @@ Estimates for now. Replace them with measurements as they come in.
 
 | Rail | Source | Loads | Avg | Peak | Notes |
 |---|---|---|---|---|---|
-| VBAT | 4S3P 18650 (12.0–16.8 V) | everything | | ~20 A | |
+| VBAT | 4S LiPo 5000 mAh (13.2–16.8 V) | everything | | ~20 A | |
 | 6V0_LEGn (×6) | TPS56A37 per leg cell | 3× MG996R | | ~7.5 A | Per-leg EN |
 | 3V3_LEG (×2) | low-Iq buck per side board | 3× STM32C092, transceivers, ToF | | | On in Sentinel |
 | 5V_SYS | Carrier buck (TPS56A37) from VBAT | CM5, USB, SDR, lidar, plug-in A7670E (2 A bursts) | | 6 A | |

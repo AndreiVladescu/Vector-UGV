@@ -75,7 +75,7 @@ Parts shared with the side boards (the NTC, BAT54J) use the same MPN. Passives h
 | 1 | Bulk cap | 100 µF 35 V, the side boards' part | SMD | 0.60 | |
 | 1 | Pack | XT60PW-M (Amass) | TH | 0.70 | TME; the pack keeps the hooded half |
 | 1 | Balance | B5B-XH-A (JST) | TH | 0.20 | one 5-pin plug with all taps, as on drone packs: GND, C1, C2, C3, C4 |
-| 1 | Cell NTC | B2B-PH-K-S (JST) | TH | 0.10 | DIY pack only; drone packs have none |
+| 1 | Cell NTC | B2B-PH-K-S (JST) | TH | 0.10 | 10k thermistor taped to the pack |
 | 1 | Power button | B2B-PH-K-S (JST) | TH | 0.10 | |
 | 3 | Sides, carrier | XT30PW-M (Amass) | TH | 1.50 | VBAT to both side boards and the carrier; TME |
 | 1 | J-SYSCTL | S6B-XH-A-1 (JST) | TH, horizontal | 0.25 | J102: ESTOP_N and the CM5 control lines to the carrier (`interfaces.md`) |

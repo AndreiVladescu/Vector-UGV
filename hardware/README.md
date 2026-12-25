@@ -17,7 +17,7 @@ For one robot, counted from the schematics. Signal cables are 26 AWG; the pack l
 | Cable | Qty | Ends |
 |---|---|---|
 | Pack lead | 1 | XT60 female, 30 A fuse in the lead |
-| Balance lead | 1 | XHP-5, on a bought pack already |
+| Balance lead | 1 | the pack's own XHP-5, extended to J-BAL |
 | VBAT to side boards and carrier | 3 | XT30U-F on both ends |
 | J-SYSCTL | 1 | XHP-6 both ends |
 | CAN, carrier to each side board | 2 | XHP-4, 1×4 Dupont |
@@ -50,7 +50,7 @@ Lengths in the 3D model, plug to plug: VBAT cables 62–99 mm, pack lead 174, J-
 Currents and loads are in `docs/power-budget.md`. No 5 V on the side boards: the CAN transceivers are 3.3 V parts (TI TCAN332DR).
 
 ```
-PACK 4S3P 18650 (12.0–16.8 V)
+PACK 4S LiPo 5000 mAh (13.2–16.8 V)
 │
 └─ POWER BOARD ── BQ7694202 high-side FETs ── VBAT        (charging: BQ25798, USB-C PD 20 V)
    │

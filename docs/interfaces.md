@@ -9,7 +9,7 @@ Both ends of a cable use the same footprint and pin order.
 |---|---|---|---|
 | J-BAT | Pack → Power board | XT60 | VBAT (≈20 A peak) |
 | J-BAL | Pack → Power board | JST-XH 5-pin | Cell taps C0–C4 |
-| J-NTC | Pack → Power board | JST-PH 2-pin | cell NTC (DIY pack only) |
+| J-NTC | Pack → Power board | JST-PH 2-pin | 10k cell NTC, taped to the pack |
 | J-USBC | Outside → Power board | USB-C receptacle on the board (GCT USB4125-GF-A), power only | PD charge input, 20 V, the only charge input; see below |
 | J-PWRBTN | Panel → Power board | JST-PH 2-pin | momentary power button |
 | J-LEGPWR-L / -R | Power board → Side board | XT30 (PCB: XT30PW-M on the power board, XT30U-M upright on the side board) | VBAT (~13 A peak each) |
@@ -64,7 +64,7 @@ JST-XH 6-pin (board: S6B-XH-A-1, horizontal): power board J102, carrier J502, st
 
 ## J-USBC pinout
 
-A power-only USB-C receptacle on the power board (J301, GCT USB4125-GF-A, horizontal): VBUS and GND on two pins each, CC1 and CC2 to the CYPD3177, which needs both to negotiate 20 V. The board edge with J301 has to line up with an opening in the body. The VBUS TVS sits next to it.
+A power-only USB-C receptacle on the power board (J301, GCT USB4125-GF-A, horizontal): VBUS and GND on two pins each, CC1 and CC2 to the CYPD3177, which needs both to negotiate 20 V. The port sits in the rectangular hole in the hull's back wall, on a short USB-C extension to J301; it has to pass CC1, CC2 and 3 A at 20 V. The VBUS TVS sits next to it.
 
 ## J-NOSE pinout
 

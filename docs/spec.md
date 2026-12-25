@@ -125,11 +125,11 @@ All MCUs get flashed from the CM5:
 
 ## Power and weight
 
-- **Pack:** 4S3P from the scooter cells. Test capacity and internal resistance on every cell and match the parallel groups. 3P keeps a 20 A peak at about 7 A per cell. Expect ~130 Wh and ~570 g.
+- **Pack:** one 4S LiPo, 5000 mAh, 25C or more, about 140 × 42 × 33 mm and 440 g, XT60 and a JST-XH balance plug: 74 Wh, about 59 Wh of it usable. A 20 A peak is 4C. A 10k thermistor on J-NTC touches the pack.
 - **Series links:** use 0.2 mm pure nickel, doubled, or nickel-plated copper. Never nickel-plated steel.
 - **Walking:** 40–70 W for the servos, 12–18 W for the rest.
-- **Sentinel:** 9–15 W, so about 9–14 h.
-- **Weight:** 3.3–3.6 kg estimated from the CAD, payload not included (Pluto+ 270 g, HackRF 170 g, both with their mounts). With the CAD legs (femur 67.6, tibia 118.6 mm) and the stance in `legs.yaml` (108 mm reach, 100 mm hip height), `gait_report` at 3.6 kg puts the static worst case at 8.9 kg·cm per femur servo in the tripod gait forward and 10.0 sideways, 81 and 91% of the MG996R's 11 kg·cm stall; ripple and wave forward take 7.2 and 7.4, standing 3.4. With a Pluto+ on top, tripod sideways reaches 10.7 (97%), so walk in ripple or wave with a payload.
+- **Runtime (estimated):** 40–70 min walking, 4–6.5 h in Sentinel at 9–15 W.
+- **Weight:** about 3.4 kg estimated from the CAD, payload not included (Pluto+ 270 g, HackRF 170 g, both with their mounts). With the CAD legs (femur 67.6, tibia 118.6 mm) and the stance in `legs.yaml` (108 mm reach, 100 mm hip height), `gait_report` puts the static worst case at 8.4 kg·cm per femur servo in the tripod gait forward and 9.4 sideways, 76 and 85% of the MG996R's 11 kg·cm stall; ripple and wave forward take 7.2 and 7.4, standing 3.5. With a Pluto+ on top, tripod sideways reaches 10.3 (94%), so walk in ripple or wave with a payload.
   - The reach sets the femur torque, so keep the feet close in; the frame is where to save weight.
 
 ## Software
