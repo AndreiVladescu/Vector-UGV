@@ -4,7 +4,7 @@ Theme: Robotics.
 
 ## Elevator pitch
 
-V.E.C.T.O.R. is an open-source hexapod for outdoor work. It walks to a spot, lowers itself to the ground and turns its legs off, then keeps watch with its camera, lidar and radio on a fraction of the power. Ordinary hobby servos can't tell you where they are, so I added one wire to each and designed a controller for every leg. That lets it get back up smoothly, without the usual servo jerk. It has 18 servos, a Raspberry Pi CM5 and four custom PCB designs, all open for anyone to build on.
+V.E.C.T.O.R. is an open-source hexapod that maps its surroundings with lidar SLAM, walks through them on its own, and is built on custom PCBs with swappable modules on top.
 
 ## Description
 
@@ -32,7 +32,7 @@ All eight STM32s are the same part. One CAN bus at 1 Mbit/s runs from the front 
 
 ## Software
 
-ROS 2 Jazzy in Docker: gaits that keep every joint inside its limits on slopes, outdoor navigation on GNSS and compass, obstacle maps from camera, lidar and distance sensors, and a web page to drive it from a phone. The camera runs the detection network (YOLO11n) on its own sensor at 15 results a second. The links fail over from Wi-Fi to 4G, with ExpressLRS for direct control.
+ROS 2 Jazzy in Docker: gaits that keep every joint inside its limits on slopes, outdoor navigation on GNSS and compass, lidar SLAM indoors and near buildings, obstacle maps from camera, lidar and distance sensors, and a web page to drive it from a phone. The camera runs the detection network (YOLO11n) on its own sensor at 15 results a second. The links fail over from Wi-Fi to 4G, with ExpressLRS for direct control.
 
 ## Measured
 
@@ -43,8 +43,9 @@ ROS 2 Jazzy in Docker: gaits that keep every joint inside its limits on slopes, 
 | Loop hangs | hardware watchdog restarts the controller, the leg stays off |
 | CAN soak at the robot's full load | 638,000 frames, no errors |
 | Control loop on a Raspberry Pi 5, every 5 ms | worst gap 8 ms idle, 15 ms with all cores busy |
+| SLAM through two rooms, 6.8 m walked | position 4.5 cm off; 41 cm with legs and gyro alone |
 
-The leg figures come from the real firmware on an STM32C092 board with simulated servos.
+The SLAM figure is from the simulator. The leg figures come from the real firmware on an STM32C092 board with simulated servos.
 
 ## Try it
 
