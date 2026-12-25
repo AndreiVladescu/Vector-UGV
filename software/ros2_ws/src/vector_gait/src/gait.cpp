@@ -99,6 +99,14 @@ void Gait::set_reach(double reach, bool step)
   }
 }
 
+void Gait::jump_to_pose()
+{
+  pose_ = pose_target_;
+  for (int i = 0; i < kLegs; ++i) {
+    solve(i);
+  }
+}
+
 double Gait::duty() const
 {
   switch (params_.type) {
@@ -158,9 +166,42 @@ bool Gait::ramp_pose(double dt)
 
 bool Gait::solve(int leg)
 {
-  if (auto q = inverse(geometry_, to_leg(leg, to_body(feet_[leg])))) {
+  const auto & lo = params_.limits.min;
+  const auto & hi = params_.limits.max;
+  auto angles = [&](double z) {
+      return inverse(geometry_, to_leg(leg, to_body({feet_[leg].x, feet_[leg].y, z})));
+    };
+  auto fits = [&](const std::optional<JointAngles> & q) {
+      return q && q->coxa >= lo.coxa && q->coxa <= hi.coxa && q->femur >= lo.femur && q->femur <= hi.femur &&
+             q->tibia >= lo.tibia && q->tibia <= hi.tibia;
+    };
+  auto q = angles(feet_[leg].z);
+  if (fits(q)) {
     joints_[leg] = *q;
     return true;
+  }
+  // A lifted foot folds the leg up: lift it less. The height that fits is found by halving
+  // between the ground and where it should be, to 1/64 of the lift.
+  double low = -params_.body_height, high = feet_[leg].z;
+  if (swinging_[leg] && high > low) {
+    if (auto down = angles(low); fits(down)) {
+      for (int i = 0; i < 6; ++i) {
+        const double mid = 0.5 * (low + high);
+        if (auto m = angles(mid); fits(m)) {
+          low = mid;
+          down = m;
+        } else {
+          high = mid;
+        }
+      }
+      feet_[leg].z = low;
+      joints_[leg] = *down;
+      return true;
+    }
+  }
+  if (q) {
+    joints_[leg] = {std::clamp(q->coxa, lo.coxa, hi.coxa), std::clamp(q->femur, lo.femur, hi.femur),
+      std::clamp(q->tibia, lo.tibia, hi.tibia)};
   }
   return false;
 }
@@ -214,7 +255,8 @@ bool Gait::update(const Twist2D & cmd_in, double dt)
     const double s = swing_window ? (p - d) / (1 - d) : 0.0;
     if (swing_window && !swinging_[i] && !skip_[i]) {
       // Start of a swing. If there's nowhere to go, keep the foot down.
-      if (is_idle && at_neutral) {
+      // Late in the window (a gait switch moved it) there's no time left for a full step.
+      if ((is_idle && at_neutral) || s >= kLateStart) {
         skip_[i] = true;
       } else {
         swinging_[i] = true;
@@ -247,8 +289,14 @@ bool Gait::update(const Twist2D & cmd_in, double dt)
       point_velocity(applied_, n, vx, vy);
       const double tx = n.x + 0.5 * vx * stance_time;
       const double ty = n.y + 0.5 * vy * stance_time;
-      f.x = liftoff_[i].x + (tx - liftoff_[i].x) * e;
-      f.y = liftoff_[i].y + (ty - liftoff_[i].y) * e;
+      if (params_.touchdown && touched_[i]) {  // on the ground already: move with it, don't slide
+        point_velocity(applied_, f, vx, vy);
+        f.x -= vx * dt;
+        f.y -= vy * dt;
+      } else {
+        f.x = liftoff_[i].x + (tx - liftoff_[i].x) * e;
+        f.y = liftoff_[i].y + (ty - liftoff_[i].y) * e;
+      }
       const double h = -params_.body_height;
       if (!params_.touchdown) {
         f.z = h + params_.step_height * std::sin(M_PI * u);

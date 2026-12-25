@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 #include "vector_gait/gait.hpp"
 
@@ -260,6 +262,56 @@ TEST(Gait, StepsOutToANewReachOneLegAtATime)
     EXPECT_NEAR(g.feet()[l].y, n.y, 0.003);
     EXPECT_NEAR(std::hypot(n.x - before[l].x, n.y - before[l].y), 0.02, 1e-9);  // straight out
   }
+}
+
+// The robot's own geometry (legs.yaml, gait.yaml), every gait and direction at full stride, at
+// both ends of the height range and with the tilt the leveling may ask for while walking.
+TEST(Gait, JointsStayInsideTheirLimitsWhileWalking)
+{
+  const vector::LegGeometry geo{0.051, 0.0676, 0.1186};
+  const std::array<vector::LegMount, vector::kLegs> mounts = {{
+    {0.1142, 0.0631, 0.7854}, {0.0, 0.0967, 1.5708}, {-0.1142, 0.0631, 2.3562},
+    {0.1142, -0.0631, -0.7854}, {0.0, -0.0967, -1.5708}, {-0.1142, -0.0631, -2.3562}}};
+  constexpr double kTilt = 0.1;  // level_walk_max
+  double worst = 1e9, lowest_lift = 1e9;
+  for (auto type : {vector::GaitType::Tripod, vector::GaitType::Ripple, vector::GaitType::Wave}) {
+    for (double z : {-0.005, 0.02}) {
+      for (int tilt = 0; tilt < 5; ++tilt) {
+        for (int dir = 0; dir < 10; ++dir) {
+          vector::GaitParams p;
+          p.type = type;
+          p.reach = 0.108;
+          p.body_height = 0.100;
+          p.limits = {{-0.8, -1.4, -2.6}, {0.8, 1.4, 0.3}};
+          vector::Gait g(geo, mounts, p);
+          vector::BodyPose b;
+          b.z = z;
+          b.roll = tilt == 1 ? kTilt : tilt == 2 ? -kTilt : 0;
+          b.pitch = tilt == 3 ? kTilt : tilt == 4 ? -kTilt : 0;
+          g.set_body_pose(b);
+          const double a = dir * M_PI / 4;
+          const vector::Twist2D cmd = dir < 8 ? vector::Twist2D{0.2 * std::cos(a), 0.2 * std::sin(a), 0} :
+            vector::Twist2D{0, 0, dir == 8 ? 1.0 : -1.0};
+          double lift = 0;  // of L1 in its current step
+          for (int i = 0; i < 1200; ++i) {
+            ASSERT_TRUE(g.update(cmd, kDt));
+            if (g.swinging(0)) {
+              lift = std::max(lift, g.feet()[0].z + p.body_height);
+            } else {
+              lowest_lift = i > 600 && lift > 0 ? std::min(lowest_lift, lift) : lowest_lift;  // walking steadily
+              lift = 0;
+            }
+            for (const auto & q : g.joints()) {
+              worst = std::min({worst, 0.8 - std::abs(q.coxa), 1.4 - std::abs(q.femur), q.tibia + 2.6, 0.3 - q.tibia});
+            }
+          }
+        }
+      }
+    }
+  }
+  std::printf("closest to a limit: %.1f deg, lowest step %.0f mm\n", worst * 180 / M_PI, lowest_lift * 1000);
+  EXPECT_GE(worst, -1e-9);
+  EXPECT_GT(lowest_lift, 0.03);
 }
 
 TEST(Gait, SetReachWithoutStepsMovesTheFeetAtOnce)

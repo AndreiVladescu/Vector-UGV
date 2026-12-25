@@ -36,6 +36,12 @@ struct BodyPose
   double roll = 0, pitch = 0, yaw = 0;
 };
 
+// {lowest, highest} angle of each joint, rad. As wide as the maths by default.
+struct JointLimits
+{
+  JointAngles min{-10, -10, -10}, max{10, 10, 10};
+};
+
 struct GaitParams
 {
   GaitType type = GaitType::Tripod;
@@ -53,6 +59,7 @@ struct GaitParams
   double touch_after = 0.5;   // swing progress after which contact counts
   double pose_speed = 0.05;   // m/s, body shift rate
   double pose_turn = 0.5;     // rad/s, body tilt rate
+  JointLimits limits;         // a lifted foot goes only as high as they allow
 };
 
 struct Twist2D
@@ -65,7 +72,8 @@ class Gait
 public:
   Gait(const LegGeometry & geometry, const std::array<LegMount, kLegs> & mounts, const GaitParams & params);
 
-  // Advance by dt. Returns false if a foot target was out of reach (that leg keeps its last angles).
+  // Advance by dt. Returns false if a foot target was out of reach (that leg keeps its last angles)
+  // or past the joint limits with the foot down (it stops at the limit).
   bool update(const Twist2D & cmd, double dt);
 
   void set_type(GaitType type);
@@ -79,6 +87,8 @@ public:
   double ground_z(int leg) const {return ground_z_[leg];}
   // Target body pose; the actual pose ramps toward it at pose_speed / pose_turn.
   void set_body_pose(const BodyPose & target) {pose_target_ = target;}
+  // Straight there, for legs that are off.
+  void jump_to_pose();
   const BodyPose & body_pose() const {return pose_;}
   // Walking frame -> body frame, for a point.
   Vec3 to_body(const Vec3 & p) const;
