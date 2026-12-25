@@ -129,7 +129,7 @@ All MCUs get flashed from the CM5:
 - **Series links:** use 0.2 mm pure nickel, doubled, or nickel-plated copper. Never nickel-plated steel.
 - **Walking:** 40–70 W for the servos, 12–18 W for the rest.
 - **Sentinel:** 9–15 W, so about 9–14 h.
-- **Weight:** about 3 kg all-up. With the CAD legs (femur 67.6, tibia 118.6 mm) and the stance in `legs.yaml` (108 mm reach, 100 mm hip height), `gait_report` puts the static worst case at 7.4 kg·cm per femur servo walking forward and 8.3 sideways, up to about 75% of the MG996R's stall; standing takes 2.9.
+- **Weight:** 3.3–3.6 kg estimated from the CAD, payload not included (Pluto+ 270 g, HackRF 170 g, both with their mounts). With the CAD legs (femur 67.6, tibia 118.6 mm) and the stance in `legs.yaml` (108 mm reach, 100 mm hip height), `gait_report` at 3.6 kg puts the static worst case at 8.9 kg·cm per femur servo in the tripod gait forward and 10.0 sideways, 81 and 91% of the MG996R's 11 kg·cm stall; ripple and wave forward take 7.2 and 7.4, standing 3.4. With a Pluto+ on top, tripod sideways reaches 10.7 (97%), so walk in ripple or wave with a payload.
   - The reach sets the femur torque, so keep the feet close in; the frame is where to save weight.
 
 ## Software

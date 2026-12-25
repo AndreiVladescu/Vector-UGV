@@ -30,6 +30,8 @@ For one robot, counted from the schematics. Signal cables are 26 AWG; the pack l
 | Cell NTC, power button | 2 | PHR-2 |
 | LTE board | 1 | 1×7 Dupont |
 
+Lengths in the 3D model, plug to plug: VBAT cables 62–99 mm, pack lead 174, J-SYSCTL 128, CAN 115–174, lidar 185–194, leg bundles 413–450. Cut the leg bundles long and trim them with the leg moved through its whole range; each joint needs about 55 mm of loose lead between the ties on either side.
+
 | To buy | Qty (with spares) |
 |---|---|
 | XT60 female, XT30U-F | 1 (2), 6 (8) |
@@ -40,6 +42,8 @@ For one robot, counted from the schematics. Signal cables are 26 AWG; the pack l
 | JST PHR-2 with leads | 2 |
 | CR1220 for the carrier's clock | 1 |
 | 868 MHz and GNSS antennas with U.FL | 1 each |
+| Zip ties, 2.5 mm | 93 (150) |
+| M3 heat-set inserts and screws | see the 3D model |
 
 ## Power rails
 
