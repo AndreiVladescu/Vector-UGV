@@ -4,8 +4,9 @@
   walk_test.py            # one cycle: forward, back, strafe, turn, sentinel, wake
   walk_test.py 0          # repeat until Ctrl-C (for the soak run)
 
-Each cycle prints the time spent in sentinel/wake, the worst joint_states gap and any leg that
-left the active state or reported a fault. Exits non-zero if anything went wrong.
+Drives through cmd_vel/teleop, so it needs links:=true. Each cycle prints the time spent in
+sentinel/wake, the distance the gait covered against what was asked, the worst joint_states gap
+and any leg that left the active state or reported a fault. Exits non-zero if anything went wrong.
 """
 import sys
 import time
@@ -13,6 +14,7 @@ import time
 import rclpy
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from geometry_msgs.msg import Twist
+from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from sensor_msgs.msg import JointState
@@ -40,7 +42,14 @@ class WalkTest(Node):
                                  QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self.create_subscription(DiagnosticArray, '/diagnostics', self.on_diag, 10)
         self.create_subscription(JointState, 'joint_states', self.on_joints, 10)
+        self.create_subscription(Odometry, 'odom/legs', self.on_odom, 10)
         self.reset()
+
+    def on_odom(self, msg):
+        t, v = time.monotonic(), msg.twist.twist
+        if self.last_odom is not None:
+            self.path += abs(v.linear.x) * min(0.1, t - self.last_odom)
+        self.last_odom = t
 
     def reset(self):
         self.problems = set()
@@ -48,6 +57,7 @@ class WalkTest(Node):
         self.joint_gap = 0.0
         self.last_joint = None
         self.diag_count = 0
+        self.path, self.last_odom = 0.0, None
 
     def on_mode(self, msg):
         self.mode = msg.data
@@ -104,8 +114,10 @@ class WalkTest(Node):
         self.spin_for(3)
         up = self.call(self.wake) and self.wait_mode('walk', 30)
         rate = self.joint_count / (time.monotonic() - start)
-        ok = bool(sit and up and not self.problems and self.joint_gap < 0.1 and self.diag_count)
-        print(f'walk {walked:.0f} s, sentinel {sit or 0:.1f} s, wake {up or 0:.1f} s, '
+        want = sum(abs(vx) * secs for _, vx, _, _, secs in ROUTINE)
+        moved = self.path > 0.7 * want
+        ok = bool(sit and moved and up and not self.problems and self.joint_gap < 0.1 and self.diag_count)
+        print(f'walk {walked:.0f} s, {self.path:.2f} of {want:.2f} m, sentinel {sit or 0:.1f} s, wake {up or 0:.1f} s, '
               f'joint_states {rate:.0f} Hz max gap {self.joint_gap * 1000:.0f} ms, '
               f'{"ok" if ok else "FAIL"}'
               + ('' if not self.problems else ', legs: ' + ', '.join(sorted(self.problems))), flush=True)

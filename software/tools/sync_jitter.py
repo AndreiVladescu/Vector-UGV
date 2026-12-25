@@ -3,7 +3,8 @@
 
   sync_jitter.py vcan0 30        # listen 30 s, print the period statistics
 
-The legs crouch after 100 ms without SYNC, so the worst gap is what matters most.
+The legs crouch after 100 ms without SYNC, so the worst gap is what matters most. Exits
+non-zero when it's over 50 ms or the rate isn't 200 Hz.
 """
 import socket
 import struct
@@ -43,6 +44,8 @@ def main():
     print(f'{n + 1} SYNC frames in {seconds:.0f} s, period mean {sum(gaps) / n:.2f} ms')
     print(f'  p50 {pct(gaps, 50):.2f}  p99 {pct(gaps, 99):.2f}  p99.9 {pct(gaps, 99.9):.2f}  max {gaps[-1]:.2f} ms')
     print(f'  gaps over 10 ms: {sum(g > 10 for g in gaps)}, over 50 ms: {sum(g > 50 for g in gaps)}')
+    if gaps[-1] > 50 or not 0.95 < n * 0.005 / seconds < 1.05:
+        sys.exit('FAIL')
 
 
 if __name__ == '__main__':

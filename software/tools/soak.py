@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Long run on the robot computer: one line a minute of memory, temperature, CPU, SYNC timing
 and YOLO rate, to a CSV and the terminal. Run on the host while the stack (and walk_test.py 0)
-runs. Needs root for the per-container memory:
+runs. Exits non-zero if SYNC was missing or late (over 50 ms) in any minute. Needs root for the
+per-container memory:
 
   sudo soak.py can0 120 soak.csv     # 120 minutes
 """
@@ -57,14 +58,16 @@ def main():
     path = sys.argv[3] if len(sys.argv) > 3 else 'soak.csv'
     fields = ['min', 'mem_mb', 'swap_mb', 'cpu_pct', 'temp_c', 'throttled', 'sync_p99', 'sync_max',
               'sync_over10', 'yolo_fps', 'containers']
+    bad = 0
     with open(path, 'w', newline='') as f:
         w = csv.DictWriter(f, fields)
         w.writeheader()
         for i in range(1, minutes + 1):
             total0, idle0 = cpu_times()
-            gaps = sync_gaps(ifname, 55) or [0]
+            gaps = sync_gaps(ifname, 55)
             total1, idle1 = cpu_times()
             mem, swap = meminfo()
+            bad += not gaps or gaps[-1] > 50
             row = {
                 'min': i,
                 'mem_mb': mem // 1024,
@@ -72,8 +75,8 @@ def main():
                 'cpu_pct': round(100 * (1 - (idle1 - idle0) / (total1 - total0))),
                 'temp_c': float(open('/sys/class/thermal/thermal_zone0/temp').read()) / 1000,
                 'throttled': sh('vcgencmd get_throttled').strip().split('=')[-1],
-                'sync_p99': round(pct(gaps, 99), 2),
-                'sync_max': round(gaps[-1], 2),
+                'sync_p99': round(pct(gaps, 99), 2) if gaps else 'none',
+                'sync_max': round(gaps[-1], 2) if gaps else 'none',
                 'sync_over10': sum(g > 10 for g in gaps),
                 'yolo_fps': yolo_fps(),
                 'containers': ' '.join(f'{k}={v}' for k, v in containers().items()),
@@ -81,6 +84,8 @@ def main():
             w.writerow(row)
             f.flush()
             print(' '.join(f'{k} {v}' for k, v in row.items()), flush=True)
+    if bad:
+        sys.exit(f'SYNC missing or late in {bad} of {minutes} minutes')
 
 
 if __name__ == '__main__':
