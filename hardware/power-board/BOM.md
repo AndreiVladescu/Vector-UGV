@@ -15,7 +15,7 @@ Parts shared with the side boards (the NTC, BAT54J) use the same MPN. Passives h
 | 1 | DSG gate resistor | 1k | 0603 | 0.01 | R211: slows the turn-off, so BAT+ doesn't spike |
 | 1 | BMS supply cap | 1 µF 50 V X7R | 0805 | 0.02 | C207 |
 | 1 | Coulomb counter shunt | CSS2H-2512R-1L00F (Bourns, 1 mΩ 1 %) | 2512 | 0.50 | Kelvin to SRP/SRN through 100 Ω each, 100 nF across |
-| 5 | Cell tap filters | 20 Ω + 100 nF | 0603 | 0.10 | |
+| 5 | Cell tap filters | 20 Ω + 220 nF (C201–C205) | 0603 / 0805 | 0.10 | |
 | 1 | Pre-discharge gate-source | 1M, 0603WAF1004T5E | 0603 | 0.01 | R210; LCSC C22935 |
 | 1 | REGIN cap | 22 nF 50 V X7R, CL21B223KBANNNC | 0805 | 0.01 | C210; LCSC C1729 |
 | 1 | REG18 cap | 2.2 µF 25 V X7R, CL21B225KAFNNNE | 0805 | 0.02 | C212; LCSC C19110 |

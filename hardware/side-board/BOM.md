@@ -8,7 +8,7 @@ Per board = 3 leg cells + shared parts. Small resistors and capacitors are 0402;
 |---|---|---|---|---|---|
 | 1 | MCU | STM32C092KCT6 | LQFP32 | 2.10 | |
 | 1 | Crystal | KYX K2B400001210: 40 MHz, CL 12 pF, ±10 ppm, ESR ≤ 40 Ω | 2016 | 0.15 | at worst-case ESR its gm_crit (~1.7–2 mA/V) is over the C0's 1.5 mA/V start-up limit: check start-up on the first boards |
-| 2 | Crystal load caps | 18 pF C0G, 2 × (12 − 3) pF | 0805 | 0.02 | |
+| 2 | Crystal load caps | 18 pF C0G, 2 × (12 − 3) pF | 0402 | 0.02 | |
 | 2 | MCU decoupling | 100 nF + 4.7 µF on VDD/VDDA | 0402 / 0805 | 0.05 | |
 | 1 | NRST cap | 100 nF | 0402 | 0.01 | |
 | 1 | CAN transceiver | TCAN332DR | SOIC-8 | 2.15 | 3.3 V-only, which is what the board has (TJA1051T/3 needs 5 V) |
@@ -48,7 +48,7 @@ About **€10 per leg cell**, ICs included.
 
 | Qty | Part | Value / MPN | Package | ~€ | Notes |
 |---|---|---|---|---|---|
-| 1 | Power in | XT30PW-M (Amass) | TH | 0.50 | not a Mouser part: LCSC/AliExpress |
+| 1 | Power in | XT30U-M (Amass), upright | TH | 0.50 | not a Mouser part: LCSC/AliExpress |
 | 1 | TVS | SMBJ18A | SMB | 0.30 | clamps ~29 V, under the buck's 32 V abs max |
 | 1 | Bulk cap | 100 µF 35 V low-ESR (polymer or electrolytic) | SMD | 0.60 | at the XT30, before the three cells |
 | 1 | 3.3 V buck | TPS62933DRLR | SOT-583 | 1.00 | 3.8–30 V in, 3 A; stays on in Sentinel |
@@ -60,7 +60,7 @@ About **€10 per leg cell**, ICs included.
 | 1 | CAN ESD | NUP2105LT1G | SOT-23 | 0.30 | both connectors are on the same bus |
 | 1 | CAN termination | 120 Ω + solder jumper | 0402 | 0.01 | JP109: close it on side board L only; the power board terminates the other end |
 | 1 | SWD power | 1×02 pin header, 2.54 mm (J104): 3V3, GND | TH | 0.05 | shared by the three cells, for jumper wires |
-| 4 | Mounting holes | M3 | PCB | – | |
+| 1 | Mounting hole | M3, H101 | PCB | – | |
 
 About **€7 shared**, so **~€37 per side board** in parts, **~€74 for both**, plus PCBs and stencil.
 

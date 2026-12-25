@@ -9,7 +9,8 @@ C49206925,BSC022N04LSATMA1,2,Infineon,"40 V 2.2 mΩ pack FET (CHG, DSG)",power,0
 C19947706,SRP7050WA-4R7M,6,Bourns,4.7 µH 13.3 A servo-buck inductor,side ×6,1.32,211,1.2,either,+1 if the carrier's 5 V buck uses the same inductor
 C3040385,,3,Changjiang Microelectronics,"3.3 V buck inductor (4.4×4.2 mm, 4.7 µH, 105 mΩ, Isat 3 A)","side ×2, power ×1",0.18,2078,1.0,LCSC,"drop-in for the Bourns SRP4020TA-4R7M (C2041623, $1.19); MWSA0402S-4R7MT C408337 ($0.15) is another"
 C5298161,,1,Changjiang Microelectronics,"charger inductor (1 µH, 5.4×5.2 mm, Isat 10 A, 14 mΩ)",power,0.28,247,2.5,LCSC,alternative to the Coilcraft XAL5030-102MEC ($8.40 at LCSC); check the footprint
-C30170175,XT30PW-M,6,Changzhou Amass,"XT30 PCB plug, right angle","side ×2, power ×3, carrier ×1",0.37,1557,0.5,LCSC,saves the TME order for these
+C99101,XT30U-M,2,Changzhou Amass,"XT30 plug, straight, soldered upright into the board",side ×2,0.17,47630,0.5,LCSC,not the XT30UPB-M: other footprint
+C30170175,XT30PW-M,4,Changzhou Amass,"XT30 PCB plug, right angle","power ×3, carrier ×1",0.37,1557,0.5,LCSC,saves the TME order for these
 C14486,NUP2105LT1G,3,onsemi,CAN ESD,"side ×2, power ×1",0.08,272850,0.3,LCSC,+ carrier
 C10212,SMBJ18A,3,various,18 V TVS on VBAT,"side ×2, power ×1",0.08,2029,0.3,LCSC,
 C4175647,CSS2H-2512R-1L00F,1,Bourns,1 mΩ coulomb-counter shunt,power,0.56,1511,0.5,either,

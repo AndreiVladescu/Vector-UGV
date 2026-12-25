@@ -12,7 +12,7 @@ Both ends of a cable use the same footprint and pin order.
 | J-NTC | Pack → Power board | JST-PH 2-pin | cell NTC (DIY pack only) |
 | J-USBC | Outside → Power board | USB-C receptacle on the board (GCT USB4125-GF-A), power only | PD charge input, 20 V, the only charge input; see below |
 | J-PWRBTN | Panel → Power board | JST-PH 2-pin | momentary power button |
-| J-LEGPWR-L / -R | Power board → Side board | XT30 (PCB: XT30PW-M) | VBAT (~13 A peak each) |
+| J-LEGPWR-L / -R | Power board → Side board | XT30 (PCB: XT30PW-M on the power board, XT30U-M upright on the side board) | VBAT (~13 A peak each) |
 | J-SYSPWR | Power board → Carrier | XT30 (PCB: XT30PW-M) | VBAT; the carrier makes 5 V itself |
 | J-USBDEV | Carrier ↔ laptop or Pi supply | USB-C receptacle | CM5 USB 2.0 for rpiboot; VBUS into +5 V through an ideal diode, so a Pi 27 W supply runs the carrier alone |
 | J-SYSCTL | Power board ↔ Carrier | JST-XH 6-pin | the power board's control lines to the carrier; see below |
@@ -58,7 +58,7 @@ JST-XH 6-pin (board: S6B-XH-A-1, horizontal): power board J102, carrier J502, st
 | 1 | GND | | |
 | 2 | SHUTDOWN_REQ_N | power → CM5 | `gpio-shutdown` overlay: low = shut down |
 | 3 | HALTED | CM5 → power | `gpio-poweroff` overlay: high once halted; 100k pull-down on the power board |
-| 4 | ESTOP_N | power → all | open drain from the power MCU, pulled up on every leg cell; the carrier passes it to both J-CAN pin 4 and to CM5 GPIO24, so ROS sees the hardware stop |
+| 4 | ESTOP_N | power → all | open drain from the power MCU, pulled up on every leg cell; the carrier passes it to both J-CAN pin 4 and to CM5 GPIO24 (not read by the software; ROS gets the stop from the power board's flags on CAN) |
 | 5 | 5V_EN | power → carrier | the carrier's 5 V buck EN (BUCK_EN in its schematic): pulled up on the carrier, pulled low by the power board to keep the CM5 off |
 | 6 | 5V_PG | carrier → power | the 5 V buck's PG (BUCK_PG) |
 
