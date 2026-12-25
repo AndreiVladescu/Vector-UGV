@@ -259,6 +259,8 @@ static bool hal_buck_good(void *ctx)
 #endif
 }
 
+MCU_IMAGE("leg");
+
 static bool hal_estop(void *ctx)
 {
     (void)ctx;
@@ -294,9 +296,10 @@ static void hal_send(void *ctx, const struct can_frame_t *f)
     can_flush();
     if (txq_n == 0 && mcu_can_send(&hcan, f))
         return;
-    if (txq_n == TXQ_LEN) {
+    if (txq_n == TXQ_LEN) { /* the oldest goes: after a break the host wants what is true now */
         can_tx_dropped++;
-        return;
+        txq_head = (txq_head + 1) % TXQ_LEN;
+        txq_n--;
     }
     txq[(txq_head + txq_n++) % TXQ_LEN] = *f;
 }

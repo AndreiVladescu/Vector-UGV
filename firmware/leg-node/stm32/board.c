@@ -27,6 +27,8 @@ void board_gpio(void)
     HAL_GPIO_Init(BUCK_EN_PORT, &g);
     g = (GPIO_InitTypeDef){.Pin = ID_POS0 | ID_POS1 | ID_SIDE, .Mode = GPIO_MODE_INPUT, .Pull = GPIO_PULLDOWN};
     HAL_GPIO_Init(ID_PORT, &g);
+    for (volatile int i = 0; i < 500; i++) /* open jumpers settle on the pull-downs before the ID is read */
+        ;
 #endif
 }
 

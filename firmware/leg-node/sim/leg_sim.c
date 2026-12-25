@@ -17,7 +17,7 @@ static void adc_mv(void *ctx, int ch, uint16_t *out, int n)
     for (int i = 0; i < n; i++) {
         switch (ch) {
         case ADC_POT0: case ADC_POT1: case ADC_POT2:
-            out[i] = servo_sim_wiper_mv(&s->servo[ch - ADC_POT0]);
+            out[i] = s->pg_fail ? 0 : servo_sim_wiper_mv(&s->servo[ch - ADC_POT0]);
             break;
         case ADC_I_LEG: out[i] = s->i_offset_mv + (s->buck ? (uint16_t)(s->load_ma * INA_GAIN * SHUNT_MOHM / 1000) : 0); break;
         case ADC_NTC: out[i] = s->ntc_mv; break;

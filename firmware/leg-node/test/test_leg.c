@@ -212,6 +212,9 @@ static void test_calibration(enum cal_mode mode)
     } else {
         CHECK(lo == 500 && hi == 2500);
     }
+    struct host h = {.sync = true, .enable = true}; /* and it wakes from where the sweep left it */
+    run(&s, &h, 3000);
+    CHECK(s.leg.state == LEG_ACTIVE);
 }
 
 static void test_wake(const float *park, bool wrong_calibration)
@@ -242,6 +245,72 @@ static void test_wake(const float *park, bool wrong_calibration)
             CHECK_NEAR(s.leg.pos_deg[j], h.deg[j], 1.5);
     for (int j = 0; j < JOINTS; j++)
         CHECK(!s.servo[j].stuck);
+}
+
+/* the joints as legs.yaml limits them, anywhere up to 10 deg outside: the pulses while waking
+   never go further out than the servo already is */
+static void test_wake_outside_limits(void)
+{
+    const float lim[3][2] = {{-45.8f, 45.8f}, {-80.2f, 80.2f}, {-149.0f, 17.0f}};
+    for (int k = 0; k < 40; k++) {
+        struct leg_sim s;
+        struct leg_config c;
+        struct servo_sim ref[JOINTS];
+        float edge[JOINTS];
+        for (int j = 0; j < JOINTS; j++)
+            servo_sim_init(&ref[j], 1560, 1.433f, 1500);
+        calibrated_config(&c, ref);
+        for (int j = 0; j < JOINTS; j++) {
+            c.joint[j].min_deg = lim[j][0];
+            c.joint[j].max_deg = lim[j][1];
+            float lo, hi, out = (k % 20) * 0.5f * c.joint[j].us_per_deg;
+            joint_us_range(&c.joint[j], &lo, &hi);
+            edge[j] = k < 20 ? fmaxf(lo - out, 500) : fminf(hi + out, 2500);
+        }
+        config_seal(&c);
+        setup(&s, &c);
+        for (int j = 0; j < JOINTS; j++)
+            s.servo[j].pos_us = edge[j];
+        struct host h = {.sync = true, .enable = true};
+        for (int t = 0; t < 3000 && s.leg.state != LEG_ACTIVE; t++) {
+            run(&s, &h, 1);
+            for (int j = 0; j < JOINTS; j++)
+                if (s.servo[j].last_us)
+                    CHECK(k < 20 ? s.servo[j].last_us >= edge[j] - 25 : s.servo[j].last_us <= edge[j] + 55);
+        }
+        CHECK(s.leg.state == LEG_ACTIVE);
+    }
+}
+
+/* limits mode on a servo that hangs above its limit: the first pulse has to be above it too */
+static void test_limits_calibration_from_outside(void)
+{
+    struct leg_sim s;
+    struct leg_config c;
+    struct servo_sim ref[JOINTS];
+    for (int j = 0; j < JOINTS; j++)
+        servo_sim_init(&ref[j], 1560, 1.433f, 1500);
+    calibrated_config(&c, ref);
+    c.joint[0].min_deg = -45;
+    c.joint[0].max_deg = 45;
+    config_seal(&c);
+    setup(&s, &c);
+    s.servo[0].pos_us = 1500 + 60 * 11.11f;
+    config(&s, OP_CALIBRATE, 0, 0, CAL_LIMITS);
+    run(&s, NULL, 15000);
+    CHECK(s.leg.state == LEG_OFF && !(s.leg.faults & FAULT_CAL));
+}
+
+/* no ID jumpers: silent, so two such cells don't fight over the same CAN IDs */
+static void test_no_id(void)
+{
+    struct leg_sim s;
+    leg_sim_init(&s, 0, NULL);
+    s.tx = capture;
+    nrx = 0;
+    struct host h = {.sync = true, .enable = true};
+    run(&s, &h, 500);
+    CHECK(nrx == 0 && s.leg.state == LEG_OFF && (s.leg.faults & FAULT_CONFIG));
 }
 
 static void test_dead_servo(void)
@@ -461,8 +530,33 @@ static void test_power_good_lost(void)
     s.pg_fail = true;
     run(&s, &h, 15);
     CHECK(s.leg.state == LEG_ACTIVE);
+    for (int j = 0; j < JOINTS; j++)
+        CHECK_NEAR(s.leg.pos_deg[j], h.deg[j], 2); /* the dying wipers don't count */
     run(&s, &h, 10);
     CHECK(s.leg.state == LEG_FAULT && (s.leg.faults & FAULT_BUCK) && !s.buck);
+    for (int j = 0; j < JOINTS; j++)
+        CHECK_NEAR(s.leg.pos_deg[j], h.deg[j], 2);
+
+    /* a new enable that comes and goes between two ticks still counts as one */
+    s.pg_fail = false;
+    for (int on = 0; on < 2; on++) {
+        struct can_frame_t f;
+        struct leg_cmd_msg cm = {{0, 0, 0}, on, 0};
+        can_pack_leg_cmd(&f, s.id, &cm);
+        leg_frame(&s.leg, &f);
+    }
+    run(&s, &h, 2000);
+    CHECK(s.leg.state == LEG_ACTIVE);
+
+    /* the host goes quiet in the middle of a wake */
+    h.enable = false;
+    run(&s, &h, 20);
+    h.enable = true;
+    run(&s, &h, 200);
+    CHECK(s.leg.state == LEG_WAKE);
+    h.sync = false;
+    run(&s, &h, 110);
+    CHECK(s.leg.state == LEG_OFF && !s.buck);
 }
 
 static int test_replies(uint8_t status, uint8_t item, int32_t *value)
@@ -503,14 +597,14 @@ static void test_selftest(void)
     CHECK(test_replies(ST_TEST_PASS, TEST_RAIL_ON, &v) == 1 && v > 5900 && v < 6100);
     CHECK(test_replies(ST_TEST_PASS, TEST_VBAT, &v) == 1 && v > 15200 && v < 15400);
 
-    /* no power-good and no ToF: two failures, and power-good doesn't trip the leg */
+    /* no 6 V and no ToF: power-good, the three wipers and the ToF, and power-good doesn't trip the leg */
     s.pg_fail = true;
     s.tof = 0;
     nrx = 0;
     config(&s, OP_SELFTEST, 0xff, 0, 0);
     run(&s, NULL, 500);
     CHECK(test_replies(ST_TEST_FAIL, TEST_POWER_GOOD, NULL) == 1 && test_replies(ST_TEST_FAIL, TEST_TOF, NULL) == 1);
-    CHECK(test_replies(ST_TEST_DONE, 0, &v) == 1 && v == 2);
+    CHECK(test_replies(ST_TEST_DONE, 0, &v) == 1 && v == 5);
     CHECK(s.leg.state == LEG_OFF);
 
     /* busy while walking */
@@ -726,6 +820,15 @@ static void test_sync_estop_while_off(void)
         buck |= s.buck;
     }
     CHECK(s.leg.state == LEG_OFF && !buck);
+    struct can_frame_t off = sync_frame(false); /* released, enable still up from before: stays off */
+    for (int t = 0; t < 100; t++) {
+        if (t % 5 == 0)
+            leg_frame(&s.leg, &off);
+        leg_sim_tick(&s);
+    }
+    CHECK(s.leg.state == LEG_OFF && (s.leg.faults & FAULT_ESTOP));
+    off = sync_frame(true);
+    leg_frame(&s.leg, &off);
     config(&s, OP_CALIBRATE, 0, 0, CAL_FULL);
     config(&s, OP_SELFTEST, 0xff, 0, 0);
     run(&s, NULL, 5);
@@ -857,6 +960,9 @@ int main(void)
         {"leg_id", test_leg_id},
         {"refuses_uncalibrated", test_refuses_uncalibrated},
         {"dead_servo", test_dead_servo},
+        {"wake_outside_limits", test_wake_outside_limits},
+        {"limits_calibration_from_outside", test_limits_calibration_from_outside},
+        {"no_id", test_no_id},
         {"watchdog", test_watchdog},
         {"estop", test_estop},
         {"config", test_config},

@@ -206,6 +206,7 @@ class Tests:
             slope = self.bus.request(self.node, j, lc.KEY['slope'])[1] / 1e4
             self.check(f'{lc.JOINTS[j]} fit', abs(mid - MID[j]) < 6 and abs(slope - SLOPE[j]) < 0.01,
                        f'{mid:.1f} mV, {slope:.4f} mV/us (servo: {MID[j]}, {SLOPE[j]})')
+        self.check('wakes from where the calibration left it', self.leg.go() is not None, self.leg.faults())
 
     def config(self):
         self.quiet()

@@ -20,6 +20,8 @@
 #define IDLE_TX_MS 50
 #define CAL_START_MS 800
 #define CAL_SETTLE_MS 400
+#define CAL_PARK_DEG 5.0f
+#define CAL_PARK_MS 600
 #define CAL_MAX_ERR_MV 60.0f
 #define CAL_MIN_SPAN_MV 200.0f
 #define OVERLOAD_MA 5000   /* three MG996Rs stalled draw ~7.5 A */
@@ -93,7 +95,8 @@ static float sample(struct leg *l, int ch, int n)
 static void read_inputs(struct leg *l)
 {
     /* the pots are dead while the servos are unpowered: keep the last good angle */
-    bool pots_live = l->powered && now(l) - l->power_t >= WAKE_BUCK_MS;
+    bool pots_live = l->powered && now(l) - l->power_t >= WAKE_BUCK_MS &&
+                     l->hal->buck_good(l->hal->ctx) && !l->hal->estop(l->hal->ctx);
     for (int j = 0; j < JOINTS; j++) {
         l->mv[j] = sample(l, ADC_POT0 + j, SAMPLES);
         const struct joint_cfg *c = &l->cfg.joint[j];
@@ -122,6 +125,8 @@ static void read_inputs(struct leg *l)
 
 static void send_state(struct leg *l, bool status)
 {
+    if (l->node < 1 || l->node > 6)
+        return; /* cells without their ID jumpers would all answer SYNC on the same IDs */
     struct can_frame_t f;
     struct leg_state_msg s = {{l->pos_deg[0], l->pos_deg[1], l->pos_deg[2]}, l->current_ma};
     can_pack_leg_state(&f, l->node, &s);
@@ -159,6 +164,7 @@ void leg_init(struct leg *l, const struct leg_hal *hal, const struct leg_config 
 /* pulses during wake stay within the joint's range plus this, so a wrong reading can't send
    the servo into the frame */
 #define WAKE_SLACK_DEG 10.0f
+#define WAKE_TOL_DEG 2.0f /* and a reading this far past that is still noise */
 
 static float wake_clamp(const struct joint_cfg *c, float us)
 {
@@ -188,11 +194,13 @@ static void wake_tick(struct leg *l)
     int j = w->joint;
     const struct joint_cfg *c = &l->cfg.joint[j];
     float meas_us = joint_mv_to_us(c, l->mv[j]);
+    float lo, hi;
 
     switch (w->phase) {
     case 0:
         /* a wiper at a rail (broken or unplugged feedback) or far outside the range: don't pulse */
-        if (l->mv[j] < 100.0f || l->mv[j] > 3200.0f || wake_clamp(c, meas_us) != meas_us) {
+        if (l->mv[j] < 100.0f || l->mv[j] > 3200.0f ||
+            fabsf(wake_clamp(c, meas_us) - meas_us) > WAKE_TOL_DEG * fabsf(c->us_per_deg)) {
             l->faults |= FAULT_WAKE;
             enter(l, LEG_FAULT);
             break;
@@ -205,12 +213,9 @@ static void wake_tick(struct leg *l)
     case 1:
         if (t - w->t < WAKE_SETTLE_MS)
             break;
-        /* test move away from whichever edge (angle limit or pulse range) is near */
-        w->test_us = w->start_us + TEST_DEG * c->us_per_deg;
-        if ((w->test_us > 2500.0f || joint_us_to_deg(c, w->test_us) > c->max_deg ||
-             joint_us_to_deg(c, w->test_us) < c->min_deg) &&
-            w->start_us - TEST_DEG * c->us_per_deg >= 500.0f)
-            w->test_us = w->start_us - TEST_DEG * c->us_per_deg;
+        /* test move toward the middle of the range, never further out */
+        joint_us_range(c, &lo, &hi);
+        w->test_us = w->start_us + (w->start_us > (lo + hi) / 2 ? -TEST_DEG : TEST_DEG) * c->us_per_deg;
         w->before_us = meas_us;
         pwm(l, j, w->test_us);
         w->t = t;
@@ -252,9 +257,16 @@ static bool cal_next_joint(struct leg *l)
     return c->joint < JOINTS;
 }
 
+/* a calibration or self-test may start: servos off, no e-stop, not hot */
+static bool can_run(struct leg *l)
+{
+    return (l->state == LEG_OFF || l->state == LEG_FAULT) && !l->sync_estop && !l->hot &&
+           !l->hal->estop(l->hal->ctx);
+}
+
 static void cal_start(struct leg *l, uint8_t joint, enum cal_mode mode, uint8_t seq)
 {
-    if ((l->state != LEG_OFF && l->state != LEG_FAULT) || l->sync_estop) {
+    if (!can_run(l)) {
         reply(l, joint, 0, 0, seq, ST_BUSY);
         return;
     }
@@ -308,20 +320,26 @@ static void cal_tick(struct leg *l)
     struct cal *c = &l->cal;
     struct joint_cfg *jc = &l->cfg.joint[c->joint];
     uint32_t t = now(l);
+    float us;
 
     switch (c->phase) {
     case 0:
+        if (t - l->power_t < WAKE_BUCK_MS)
+            break;
+        us = 0;
         if (c->mode == CAL_LIMITS) {
             joint_us_range(jc, &c->lo, &c->hi);
             c->lo -= 5.0f * jc->us_per_deg;
             c->hi += 5.0f * jc->us_per_deg;
+            if (jc->calibrated) /* hanging past its limit: the first pulse has to be above it */
+                us = fminf(joint_mv_to_us(jc, l->mv[c->joint]) + RESUME_MARGIN_US, 2500.0f);
         } else {
             c->lo = 500.0f;
             c->hi = 2500.0f;
         }
         c->lo = fmaxf(c->lo, 500.0f);
         c->hi = fminf(c->hi, 2500.0f);
-        pwm(l, c->joint, c->hi); /* start above anywhere the servo can sit */
+        pwm(l, c->joint, fmaxf(us, c->hi)); /* start above anywhere the servo can sit */
         c->t = t;
         c->point = 0;
         c->phase = 1;
@@ -332,7 +350,7 @@ static void cal_tick(struct leg *l)
         break;
     case 2: {
         int k = c->point < CAL_POINTS ? c->point : 2 * CAL_POINTS - 1 - c->point;
-        float us = c->hi - (c->hi - c->lo) * k / (CAL_POINTS - 1);
+        us = c->hi - (c->hi - c->lo) * k / (CAL_POINTS - 1);
         pwm(l, c->joint, us);
         c->x[c->point] = us - 1500.0f;
         c->t = t;
@@ -343,9 +361,19 @@ static void cal_tick(struct leg *l)
         if (t - c->t < CAL_SETTLE_MS)
             break;
         c->y[c->point] = sample(l, ADC_POT0 + c->joint, 32);
-        c->phase = ++c->point < 2 * CAL_POINTS ? 2 : 4;
+        if (++c->point < 2 * CAL_POINTS) {
+            c->phase = 2;
+            break;
+        }
+        /* the sweep ends past the joint's limit, where wake would refuse it: back inside first */
+        joint_us_range(jc, &c->lo, &c->hi);
+        pwm(l, c->joint, fmaxf(c->hi - CAL_PARK_DEG * jc->us_per_deg, (c->lo + c->hi) / 2));
+        c->t = t;
+        c->phase = 4;
         break;
     case 4:
+        if (t - c->t < CAL_PARK_MS)
+            break;
         cal_finish_joint(l);
         c->joint++;
         c->phase = 0;
@@ -371,7 +399,7 @@ static void test_item(struct leg *l, uint8_t item, int32_t v, bool ok)
 
 static void test_start(struct leg *l, uint8_t seq)
 {
-    if ((l->state != LEG_OFF && l->state != LEG_FAULT) || l->sync_estop) {
+    if (!can_run(l)) {
         reply(l, 0xff, 0, 0, seq, ST_BUSY);
         return;
     }
@@ -393,6 +421,9 @@ static void abort_running(struct leg *l)
 {
     if (l->state == LEG_CALIBRATE) {
         l->faults |= FAULT_CAL;
+        if (config_calibrated(&l->cfg)) /* the joints done so far count */
+            l->faults &= ~FAULT_UNCALIBRATED;
+        config_seal(&l->cfg);
         reply(l, 0xff, 0, 0, 0, ST_CAL_DONE);
     } else if (l->state == LEG_TEST) {
         l->test.failed++;
@@ -604,6 +635,8 @@ void leg_frame(struct leg *l, const struct can_frame_t *f)
         l->last_sync = now(l);
         l->synced = true;
         l->sync_estop = s.estop;
+        if (s.estop)
+            l->faults |= FAULT_ESTOP;
         if (s.estop && l->state != LEG_OFF)
             estop_now(l);
         send_state(l, (l->sync_count++ & 3) == (l->node & 3));
@@ -612,8 +645,11 @@ void leg_frame(struct leg *l, const struct can_frame_t *f)
     if (can_node(f->id) != l->node)
         return;
     if (can_unpack_leg_cmd(f, &c)) {
-        if (c.enable && !l->enable)
+        if (c.enable && !l->enable) {
             l->faults &= ~(FAULT_WATCHDOG | FAULT_ESTOP | FAULT_WAKE | FAULT_BUCK | FAULT_OVERLOAD);
+            if (l->state == LEG_FAULT)
+                enter(l, LEG_OFF);
+        }
         l->enable = c.enable;
         if (l->state == LEG_ACTIVE)
             for (int j = 0; j < JOINTS; j++)
@@ -681,12 +717,15 @@ void leg_tick(struct leg *l)
 
     switch (l->state) {
     case LEG_OFF:
-        if (l->enable && !sync_lost && !blocked &&
-            !(l->faults & (FAULT_ESTOP | FAULT_WAKE | FAULT_BUCK | FAULT_OVERLOAD)))
+        if (l->faults & (FAULT_ESTOP | FAULT_WAKE | FAULT_BUCK | FAULT_OVERLOAD))
+            break; /* until the next off-to-on of enable */
+        if (sync_lost)
+            l->enable = false; /* the last command is stale: SYNC alone mustn't wake the leg */
+        else if (l->enable && !blocked)
             enter(l, LEG_WAKE);
         break;
     case LEG_WAKE:
-        if (!l->enable || estop)
+        if (!l->enable || estop || sync_lost)
             enter(l, LEG_OFF);
         else
             wake_tick(l);
@@ -704,10 +743,7 @@ void leg_tick(struct leg *l)
         }
         break;
     case LEG_CROUCH:
-        if (estop || !l->enable) {
-            enter(l, LEG_OFF);
-        } else if (t - l->entered > CROUCH_MS) {
-            l->enable = false; /* the last command is stale: SYNC alone mustn't wake the leg */
+        if (estop || !l->enable || t - l->entered > CROUCH_MS) {
             enter(l, LEG_OFF);
         } else if (!sync_lost) {
             l->faults &= ~FAULT_WATCHDOG;
