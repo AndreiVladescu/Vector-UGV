@@ -8,7 +8,7 @@ C3200405,TPS62933DRLR,3,Texas Instruments,3.3 V buck,"side ×2, power ×1",0.6,3
 ,BSC010N04LSATMA1,2,Infineon,"40 V 1 mΩ pack FET (CHG, DSG)",power,,0,2.0,Mouser,"LCSC C49206925 (SBSC022N04LSATMA1) is a JSMSEMI part, not Infineon, and its pads are not checked against this footprint"
 C19947706,SRP7050WA-4R7M,6,Bourns,4.7 µH 13.3 A servo-buck inductor,side ×6,1.32,211,1.2,either,+1 if the carrier's 5 V buck uses the same inductor
 C3040385,,3,Changjiang Microelectronics,"3.3 V buck inductor (4.4×4.2 mm, 4.7 µH, 105 mΩ, Isat 3 A)","side ×2, power ×1",0.18,2078,1.0,LCSC,"drop-in for the Bourns SRP4020TA-4R7M (C2041623, $1.19); MWSA0402S-4R7MT C408337 ($0.15) is another"
-,XAL5030-102MEC,1,Coilcraft,"charger inductor (1 µH, Isat 14 A, 9.4 mΩ)",power,8.40,,2.5,Mouser,"the $0.28 LCSC C5298161 (FAUL0530-1R0MT) has another terminal shape, not checked against this footprint"
+,XAL5030-102MEC,1,Coilcraft,"charger inductor (1 µH, Isat 14 A, 9.4 mΩ)",power,8.40,,2.5,Mouser,"the $0.28 LCSC C5298161 (FAUL0530-1R0MT) is not checked against this footprint"
 C99101,XT30U-M,2,Changzhou Amass,"XT30 plug, straight, soldered upright into the board",side ×2,0.17,47630,0.5,LCSC,not the XT30UPB-M: other footprint
 C30170175,XT30PW-M,4,Changzhou Amass,"XT30 PCB plug, right angle","power ×3, carrier ×1",0.37,1557,0.5,LCSC,saves the TME order for these
 C14486,NUP2105LT1G,3,onsemi,CAN ESD,"side ×2, power ×1",0.08,272850,0.3,LCSC,+ carrier
