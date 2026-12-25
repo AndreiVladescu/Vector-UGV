@@ -28,7 +28,7 @@ from sensor_msgs.msg import NavSatFix, NavSatStatus
 from std_msgs.msg import Empty, String, UInt8
 from std_srvs.srv import Trigger
 
-from vector_link import net
+from vector_link import geo, net
 from vector_link.manager import SOURCES, LinkManager
 
 
@@ -39,7 +39,7 @@ class LinkNode(Node):
         self.m = LinkManager(loss_s=p('loss_s', 5.0), heartbeat_s=p('heartbeat_s', 3.0),
                              missions_alone=p('missions_alone', False), return_home=p('return_home', True))
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
-        self.home, self.fix_t = None, -1e9
+        self.home, self.fix, self.fix_t = None, None, -1e9
         self.home_pub = self.create_publisher(GeoPoint, 'home', latched)
         self.mission_pub = self.create_publisher(GeoPath, 'mission', 10)
         self.cancel = self.create_client(Trigger, 'mission/cancel')
@@ -61,6 +61,7 @@ class LinkNode(Node):
             self.create_subscription(Twist, f'cmd_vel/{s}', lambda msg, s=s: self.on_cmd(s, msg), 10)
         self.create_subscription(UInt8, 'elrs/link', lambda msg: self.m.on_radio(msg.data, time.monotonic()), 10)
         self.create_subscription(Empty, 'operator/heartbeat', lambda _: self.m.on_heartbeat(time.monotonic()), 10)
+        self.create_subscription(String, 'gait_node/mode', lambda msg: self.m.on_mode(msg.data), latched)
         self.active = None
         self.create_timer(0.05, self.tick)
         self.create_timer(1.0, self.report)
@@ -75,7 +76,7 @@ class LinkNode(Node):
 
     def on_fix(self, msg):
         if msg.status.status >= NavSatStatus.STATUS_FIX:
-            self.fix_t = time.monotonic()
+            self.fix, self.fix_t = (msg.latitude, msg.longitude), time.monotonic()
             if self.home is None:
                 self.set_home(msg.latitude, msg.longitude, 'from the first fix')
 
@@ -93,19 +94,18 @@ class LinkNode(Node):
         # home needs a point, a fresh fix and the waypoint follower listening (nav:=true)
         home_ready = (self.home is not None and now - self.fix_t < 5.0
                       and self.mission_pub.get_subscription_count() > 0)
-        cmd, action = self.m.step(now, home_ready=home_ready)
+        cmd, action = self.m.step(now, home_ready=home_ready,
+                                  home_m=geo.distance(*self.fix, *self.home) if home_ready else 0.0)
         if cmd is not None:
             t = Twist()
             t.linear.x, t.linear.y, t.angular.z = cmd
             self.cmd_pub.publish(t)
         self.publish_active(self.m.source or 'idle')
         if action == 'sentinel':
-            if self.sentinel.service_is_ready():
-                self.get_logger().warn('no radio and no operator: stopping and sitting down')
-                self.sentinel.call_async(Trigger.Request())
-            else:  # ask again next tick
-                self.m.sat_down = False
-                self.get_logger().warn('no links, and gait_node/sentinel not there yet', throttle_duration_sec=5)
+            self.get_logger().warn('no radio and no operator: stopping and sitting down', throttle_duration_sec=5)
+            for client in (self.cancel, self.sentinel):  # not there yet: the manager asks again
+                if client.service_is_ready():
+                    client.call_async(Trigger.Request())
         elif action == 'home':
             self.get_logger().warn('no radio and no operator: walking home')
             path = GeoPath()

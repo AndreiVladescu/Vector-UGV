@@ -9,6 +9,8 @@ down there; a link coming back on the way cancels the walk and hands control bac
 import math
 
 SOURCES = ('elrs', 'teleop', 'nav')
+RETURN_V = 0.04  # m/s made good on the way home, at worst
+DOWN = ('stopping', 'spreading', 'lowering', 'sentinel')  # gait_node's modes: sitting or on the way
 
 
 class LinkManager:
@@ -22,15 +24,23 @@ class LinkManager:
         self.radio_t = self.operator_t = -math.inf
         self.lost_since = None
         self.sat_down = False
+        self.mode = 'walk'     # gait_node's
+        self.ask_t = None      # last 'sentinel' asked for, None once the robot is going down
         self.source = None
         self.return_home, self.stuck_s, self.return_max_s = return_home, stuck_s, return_max_s
         self.returning = False
+        self.return_max = return_max_s
         self.return_t = self.status_t = 0.0
         self.status = ''
 
     def on_mission_status(self, status, t):
         if status != self.status:
             self.status, self.status_t = status, t
+
+    def on_mode(self, mode):
+        self.mode = mode
+        if mode in DOWN:
+            self.ask_t = None
 
     def on_cmd(self, source, vx, vy, wz, t):
         self.cmd[source] = (vx, vy, wz)
@@ -48,28 +58,33 @@ class LinkManager:
     def links(self, t):
         return {'radio': t - self.radio_t < self.radio_timeout, 'operator': t - self.operator_t < self.heartbeat_s}
 
-    def step(self, t, home_ready=False):
+    def step(self, t, home_ready=False, home_m=0.0):
         """(cmd to publish or None, action or None). Actions: 'sentinel' when the links have
-        been gone for loss_s; with return_home and home_ready (a home point and a GNSS fix)
+        been gone for loss_s (again every second until gait_node's mode shows it's going down:
+        it refuses while standing up); with return_home and home_ready (a home point and a GNSS fix)
         'home' instead (send the mission home), then 'sentinel' once it's there or can't get
-        there; 'cancel' when a link comes back on the way."""
+        there; 'cancel' when a link comes back on the way. home_m: how far home is."""
         up = any(self.links(t).values())
         action = None
         if up:
             if self.returning:
                 self.returning, action = False, 'cancel'
-            self.lost_since, self.sat_down = None, False
+            self.lost_since, self.sat_down, self.ask_t = None, False, None
         else:
-            if self.lost_since is None:
+            on_mission = self.missions_alone and t - self.cmd_t['nav'] < self.cmd_timeout
+            if self.lost_since is None or on_mission:
                 self.lost_since = t
             if t - self.lost_since >= self.loss_s and not self.sat_down and not self.returning:
-                if self.return_home and home_ready:
+                if self.return_home and home_ready and self.mode == 'walk':
                     self.returning, self.return_t, action = True, t, 'home'
+                    self.return_max = max(self.return_max_s, home_m / RETURN_V)
                     self.status, self.status_t = 'sent home', t
                 else:
-                    self.sat_down, action = True, 'sentinel'
+                    self.sat_down, action, self.ask_t = True, 'sentinel', t
             elif self.returning and self.arrived_or_stuck(t):
-                self.returning, self.sat_down, action = False, True, 'sentinel'
+                self.returning, self.sat_down, action, self.ask_t = False, True, 'sentinel', t
+            elif self.ask_t is not None and t - self.ask_t >= 1.0:
+                action, self.ask_t = 'sentinel', t
 
         fresh = [s for s in SOURCES if t - self.cmd_t[s] < self.cmd_timeout]
         if 'nav' in fresh and not up and not self.missions_alone and not self.returning:
@@ -81,8 +96,8 @@ class LinkManager:
 
     def arrived_or_stuck(self, t):
         s = self.status
-        if s in ('done', 'idle', 'cancelled') or s.startswith('rejected'):
+        if s in ('done', 'idle') or s.startswith(('cancelled', 'rejected')):
             return True
         if s.startswith('waiting') and t - self.status_t > self.stuck_s:  # no position
             return True
-        return t - self.return_t > self.return_max_s
+        return t - self.return_t > self.return_max

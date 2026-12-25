@@ -36,15 +36,21 @@ def test_no_links_stops_the_mission_then_sits_down():
     assert cmd == (0, 0, 0) and action is None
     assert m.step(7.9)[1] is None
     assert m.step(8.1)[1] == 'sentinel'
-    assert m.step(9.0)[1] is None        # once
+    assert m.step(8.5)[1] is None
+    assert m.step(9.2)[1] == 'sentinel'  # until gait_node goes down
+    m.on_mode('stopping')
+    assert m.step(12)[1] is None
     m.on_heartbeat(10)
     assert m.step(10.1)[1] is None and not m.sat_down
 
 
 def test_missions_can_run_alone_if_asked():
     m = LinkManager(missions_alone=True)
-    m.on_cmd('nav', 0.1, 0, 0, 100)
-    assert m.step(100.1)[0] == (0.1, 0, 0)
+    for i in range(200):
+        m.on_cmd('nav', 0.1, 0, 0, i / 10)
+        assert m.step(i / 10) == ((0.1, 0, 0), None)
+    assert m.step(24)[1] is None
+    assert m.step(25)[1] == 'sentinel'  # 5 s after the mission's last command
 
 
 def test_radio_link_keeps_it_up_without_an_operator():
@@ -100,3 +106,24 @@ def test_sits_down_when_the_way_home_is_lost():
     m2.step(t + 0.1, home_ready=True)
     m2.on_mission_status('rejected: no GNSS fix yet', t + 1)
     assert m2.step(t + 1.1, home_ready=True)[1] == 'sentinel'
+    m3 = LinkManager(loss_s=5, return_home=True)
+    t = lost_with_home(m3)
+    m3.step(t + 0.1, home_ready=True)
+    m3.on_mission_status('cancelled: robot is halted', t + 1)
+    assert m3.step(t + 1.1, home_ready=True)[1] == 'sentinel'
+
+
+def test_walks_home_only_when_standing():
+    m = LinkManager(loss_s=5, return_home=True)
+    m.on_mode('sentinel')
+    t = lost_with_home(m)
+    assert m.step(t + 0.1, home_ready=True)[1] == 'sentinel'
+
+
+def test_a_long_way_home_gets_the_time_it_needs():
+    m = LinkManager(loss_s=5, return_home=True)
+    t = lost_with_home(m)
+    assert m.step(t + 0.1, home_ready=True, home_m=200)[1] == 'home'
+    m.on_mission_status('waypoint 1/1, 50 m', t + 1)
+    assert m.step(t + 3000, home_ready=True)[1] is None
+    assert m.step(t + 5100, home_ready=True)[1] == 'sentinel'
