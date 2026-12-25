@@ -130,6 +130,8 @@ if [[ $CARRIER == true && -f $BOOT_CFG ]]; then
              gpio-shutdown,gpio_pin=22 gpio-poweroff,gpiopin=23; do
         grep -qxF "dtoverlay=$o" "$BOOT_CFG" || { echo "dtoverlay=$o" >> "$BOOT_CFG"; echo "$o added to $BOOT_CFG: reboot"; }
     done
+    # Wi-Fi on the CM5's U.FL connector: the built-in antenna is covered in the robot
+    grep -qxF 'dtparam=ant2' "$BOOT_CFG" || { echo 'dtparam=ant2' >> "$BOOT_CFG"; echo "external antenna set in $BOOT_CFG: reboot"; }
 fi
 
 # A USB A7670E (RNDIS / ECM) shows up as a wired interface, which NetworkManager would put
