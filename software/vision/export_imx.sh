@@ -71,7 +71,8 @@ out=$work/${model}_imx_model
 echo "exported: $out/packerOut.zip, $out/labels.txt"
 
 if [[ -n ${PI:-} ]]; then
-    name=$model-${size/,/x}$([[ $pool -gt 1 && $model == *-seg ]] && echo -p$pool)
+    name=$model-${size/,/x}
+    if [[ $pool -gt 1 && $model == *-seg ]]; then name+=-p$pool; fi
     scp -q "$out/packerOut.zip" "$PI:/tmp/$name.zip"
     scp -q "$out/labels.txt" "$PI:/tmp/$name.txt"
     ssh -t "$PI" "rm -rf /tmp/$name && imx500-package -i /tmp/$name.zip -o /tmp/$name \
