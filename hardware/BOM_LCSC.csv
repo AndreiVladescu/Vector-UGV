@@ -20,3 +20,7 @@ C7386355,VL53L8CXV0GC/1,1,STMicroelectronics,8×8 front ToF,nose,10.17,2426,7.0,
 C2058943,INA181A1IDBVR,6,Texas Instruments,leg current amp,side ×6,0.49,1950,0.4,Mouser,"LCSC clones (LX C52097916, XBLW C45351496) are $0.15–0.20; keep TI for the offset"
 C33196,PCA9306DCUR,1,Texas Instruments,I2C level shifter,nose,0.72,11715,0.6,Mouser,
 ,XT60PW-M,1,Changzhou Amass,XT60 PCB plug (pack),power,,,0.7,TME,"LCSC C98732 is pre-order, minimum 16"
+C7435219,10164227-1004A1RLF,2,Amphenol ICC,"CM5 connector, 100 pins, 4 mm stack",carrier,3.01,23,,DigiKey,"not the -1001A1RLF: 1.5 mm stack, no room for the parts under the module. Low LCSC stock"
+C45783,CL21A226MAQNNNE,2,Samsung,"22 µF 25 V X5R 0805, 5 V buck output (C502, C503)",carrier,0.04,3853337,,LCSC,
+C28323,CL21B105KBFNNNE,1,Samsung,"1 µF 50 V X7R 0805, 5 V buck input (C509)",carrier,0.02,4222696,,LCSC,
+C307331,CL05B104KB54PNC,2,Samsung,"100 nF 50 V X7R 0402, 5 V buck (C506, C516)",carrier,0.01,20105941,,LCSC,
