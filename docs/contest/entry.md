@@ -4,7 +4,7 @@ Theme: Robotics.
 
 ## Description
 
-V.E.C.T.O.R. is an open 18-servo walking robot, built as a research platform for outdoor work. It walks to a spot, lowers its body to the ground and switches its legs off completely. From then on it is a sensor station with a camera, radio, GNSS and a 4G link, using 9–15 W (estimate) instead of the 40–70 W of walking. When it has to move, it reads where every joint really is and starts each servo there, so it stands up without a jerk.
+V.E.C.T.O.R. is an open 18-servo walking robot, built as a research platform for outdoor work. It walks to a spot, lowers its body to the ground and switches its legs off completely. From then on it is a sensor station with a camera, radio, GNSS and a 4G link, using an estimated 9–15 W instead of the 40–70 W of walking. When it has to move, it reads where every joint really is and starts each servo there, so it stands up without a jerk.
 
 Hobby servos can't normally do that: they don't tell anyone their position and jump to the first command they get. Each MG996R here has one extra wire on its own potentiometer. A small controller per leg calibrates that signal, checks at every wake-up that each servo follows, and cuts the leg's power on overload, heat or a lost link.
 
@@ -21,7 +21,7 @@ All eight STM32s are the same part. One CAN bus at 1 Mbit/s runs from the left l
 
 ## Safety
 
-- The legs crouch and power down on their own 100 ms after the main computer goes quiet.
+- When the main computer goes quiet for 100 ms, the legs lower the body slowly and switch off 2 s later.
 - The e-stop works from the radio, the operator page and ROS.
 - Every leg has its own fuse, buck and controller, so one bad servo doesn't take the others down.
 - The pack is off at the FETs when the robot is off (about 1 µA), and plugging it in doesn't spark.
@@ -38,7 +38,7 @@ ROS 2 Jazzy in Docker: gaits that keep every joint inside its limits on slopes, 
 | E-stop flag on CAN to servo power off | 18 ms |
 | Loop hangs | hardware watchdog restarts the controller, the leg stays off |
 | CAN soak at the robot's full load | 638,000 frames, no errors |
-| Control loop on a Raspberry Pi 5 | 200 Hz, worst gap 8 ms |
+| Control loop on a Raspberry Pi 5, every 5 ms | worst gap 8 ms idle, 15 ms with all cores busy |
 
 The leg figures come from the real firmware on an STM32C092 board with simulated servos.
 
