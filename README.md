@@ -2,17 +2,71 @@
 
 # V.E.C.T.O.R.
 
-An 18-DOF hexapod research platform: a smart controller per leg on CAN, a Raspberry Pi CM5 carrier, camera and SDR payload, ELRS / Wi-Fi / 4G links. Built for the [PCBWay 9th Project Design Contest](https://www.pcbway.com/activity/9th-project-design-contest.html).
+A hexapod that walks somewhere, lies down and keeps watch. It lowers its body to the ground, switches all 18 servos off and stays there as a low-power sensor station with a camera, lidar, GNSS, radio and a 4G link. To move on, it reads where every joint really is and starts each servo there, so it stands up without a jerk.
 
-- `docs/`: spec, connector pinouts, power budget, servo names and calibration
-- `hardware/`: one KiCad project per board, shared library in `lib/`
-- `mechanical/`: Fusion 360 exports (STEP, STL), harness drawings
-- `firmware/`: STM32C092 code for the leg and power nodes, CAN bootloader
+Built for the [PCBWay 9th Project Design Contest](https://www.pcbway.com/activity/9th-project-design-contest.html).
+
+![The robot from the front](docs/img/robot-hero.png)
+
+| | |
+|---|---|
+| Legs | 6 legs, 18 MG996R servos, each with its potentiometer wired out for position feedback |
+| Size | 181 mm to the top of the lidar, 58 mm under the belly |
+| Weight | about 3.4 kg (from the CAD) |
+| Battery | 4S 5000 mAh LiPo, charged over USB-C at 60 W |
+| Runtime | 40–70 min walking, 4–6.5 h keeping watch (estimated) |
+| Speed | up to 120 mm/s (calculated) |
+| Sensors | AI camera, lidar, 8 × 8 zone distance sensor in the nose, one distance sensor per leg, IMU, compass, GNSS |
+| Links | Wi-Fi, 4G, ExpressLRS, LoRa |
+
+## Inside
+
+| Printed parts | Electronics |
+|---|---|
+| ![Printed parts, pulled apart](docs/img/robot-mechanical.png) | ![Boards, battery and lidar above the body](docs/img/robot-electronics.png) |
+| **Wiring** | **Modules** |
+| ![Cables and their ties](docs/img/robot-wiring.png) | ![Pluto+ on the robot, dome camera and HackRF beside it](docs/img/robot-modules.png) |
+
+Four board designs, five boards per robot, KiCad projects in `hardware/`:
+
+| Board | Qty | What it does |
+|---|---|---|
+| Side board | 2 | three leg controllers each: STM32C092, CAN, a 6 V 10 A buck, current and temperature sensing |
+| Power board | 1 | 4S battery protection, USB-C charging, soft power button, charge gauge |
+| CM5 carrier | 1 | Raspberry Pi CM5, CAN, two USB 3 Type-C ports, M.2, LoRa, IMU, controller for the radio link, lidar and GNSS |
+| Nose board | 1 | front distance sensor, compass, camera mount |
+
+One CAN bus at 1 Mbit/s connects the eight controllers. If the main computer goes quiet for 100 ms, the legs lower the body and switch off by themselves.
+
+## Body
+
+![The robot from behind](docs/img/robot-back.png)
+
+The boards sit in one layer: the side boards in the hull, the carrier and the power board under the cover. The lidar stands on the cover, and the battery lies behind it in a vented case and slides out to the side after two screws. The charging port and the power button are in the back wall.
+
+Everything is printed in PETG, with TPU feet: 2 mm walls where there is load, at least 1 mm elsewhere. M3 screws bite into 3.1 mm holes in the light parts, and the loaded joints have captive nuts.
+
+A module mount on four hex standoffs fits over the lidar. There are plates for a Pluto+ SDR, a HackRF One and a small dome camera.
+
+## Software
+
+ROS 2 Jazzy in Docker on the robot: gaits that keep every joint inside its limits, outdoor navigation on GNSS and compass, obstacle maps from camera, lidar and distance sensors, and a web page to drive it from a phone. The camera runs YOLO11n on its own sensor. The leg, power and IO controllers have their own C firmware with a CAN bootloader.
+
+## Status
+
+- Tested on development boards: leg, power and IO firmware, the CAN bus at full load (638,000 frames, no errors), the camera and the control loop on a Raspberry Pi 5.
+- Tested in simulation: walking, slopes, rough ground, GNSS navigation.
+- Not built yet: the boards are designed but not ordered, and the body is still to be printed. `docs/todo.md` has what's left.
+
+## Repository
+
+- `docs/`: spec, connector pinouts, power budget, servo names and calibration. Start with `docs/spec.md`.
+- `hardware/`: one KiCad project per board, shared library in `lib/`, cable and parts list
+- `mechanical/`: CAD exports (STEP, STL) and harness drawings; empty until the first prints fit
+- `firmware/`: STM32C092 code for the leg, power and IO nodes, CAN bootloader
 - `software/`: CM5 / Pi 5 side: ROS 2 workspace, tools, Docker
 - `protocol/vector.dbc`: CAN message definitions, used by firmware and host
 - `test-tools/`: bench sketches, e.g. `servo_test` (Arduino Uno, set a servo angle over serial and read the pot)
-
-Start with `docs/spec.md`.
 
 ## Try it without hardware
 
