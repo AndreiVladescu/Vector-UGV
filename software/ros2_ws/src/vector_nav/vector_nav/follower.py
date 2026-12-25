@@ -12,6 +12,7 @@ class Limits:
     k_v: float = 0.2            # 1/s, slows down over the last half metre
     arrive: float = 1.5         # m, GNSS is good to about that
     stop: float = 0.6           # m of free space ahead below which it stops
+    nose: float = 0.3           # m from the body centre to the front feet
     sidestep_after: float = 2.0  # s blocked before it steps sideways (a hexapod can)
     sidestep_v: float = 0.05    # m/s
 
@@ -58,6 +59,11 @@ class Follower:
         self.points = []
         self.index = 0
 
+    def reroute(self, points):
+        """A new way to the same goal: what was blocked stays blocked."""
+        self.points = list(points)
+        self.index = 0
+
     @property
     def active(self):
         return self.index < len(self.points)
@@ -73,7 +79,8 @@ class Follower:
                 self.index += 1
                 continue
             where = f'waypoint {self.index + 1}/{len(self.points)}, {dist:.1f} m'
-            if vx > 0 and free < self.lim.stop:
+            # something behind the point (the wall a goal is in front of) isn't in the way
+            if vx > 0 and free < min(self.lim.stop, dist + self.lim.nose):
                 if self.blocked_since is None:
                     self.blocked_since = t
                 if t - self.blocked_since < self.lim.sidestep_after:

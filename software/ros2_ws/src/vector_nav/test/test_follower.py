@@ -72,3 +72,18 @@ def test_turning_in_place_ignores_what_is_ahead():
     f.start([(-10, 0)])
     vx, vy, wz, _ = f.update(0, 0, 0, t=0.0, free=0.2)
     assert vx == 0 and vy == 0 and wz != 0
+
+
+def test_walks_up_to_a_goal_in_front_of_a_wall():
+    f = Follower(Limits(arrive=0.15, stop=0.6))
+    f.start([(1.0, 0)])
+    assert f.update(0.8, 0, 0, t=0.0, free=0.55)[0] > 0  # the goal is 0.2 m ahead, the wall 0.35 m behind it
+    assert f.update(0.0, 0, 0, t=0.0, free=0.55)[0] == 0
+
+
+def test_a_new_route_keeps_the_blocked_timer():
+    f = Follower(Limits())
+    f.start([(10, 0)])
+    f.update(0, 0, 0, t=0.0, free=0.4)
+    f.reroute([(5, 0), (10, 0)])
+    assert 'stepping' in f.update(0, 0, 0, t=3.0, free=0.4)[3]
