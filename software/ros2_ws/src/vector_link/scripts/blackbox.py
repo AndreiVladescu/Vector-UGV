@@ -3,7 +3,7 @@
 
 Keeps the topics below in memory (vector_link/blackbox.py) and writes them to an MCAP bag
 (opens in Foxglove, `ros2 bag play`) post_s seconds after:
-  an e-stop (gait_node/mode straight from walk to sentinel), a leg fault (halted),
+  an e-stop (gait_node/estopped, or power/estop from the button), a leg fault (halted),
   a new ERROR from the legs, power or links in /diagnostics, a fall (IMU tilt over tilt_deg),
   or ~/save (std_srvs/Trigger; the operator page's button).
 Bags go to `dir` as <date>-<time>_<reason>, the newest max_bags kept; each save is announced
@@ -24,14 +24,14 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.serialization import deserialize_message
 from rosidl_runtime_py.utilities import get_message
 from sensor_msgs.msg import Imu
-from std_msgs.msg import String
+from std_msgs.msg import Bool, String
 from std_srvs.srv import Trigger
 
 from vector_link.blackbox import BlackBox, Triggers
 
 TOPICS = ['/joint_states', '/cmd_vel', '/cmd_vel/teleop', '/cmd_vel/elrs', '/cmd_vel/nav', '/gait_node/mode',
           '/diagnostics', '/battery', '/imu', '/gnss/fix', '/links/active', '/mission/status', '/odom/legs',
-          '/obstacles/sectors', '/home']
+          '/obstacles/sectors', '/home', '/gait_node/estopped', '/power/estop']
 
 
 class BlackBoxNode(Node):
@@ -73,6 +73,8 @@ class BlackBoxNode(Node):
         reason = None
         if topic == '/gait_node/mode':
             reason = self.triggers.on_mode(deserialize_message(data, String).data)
+        elif topic in ('/gait_node/estopped', '/power/estop'):
+            reason = self.triggers.on_estop(topic, deserialize_message(data, Bool).data)
         elif topic == '/diagnostics':
             for s in deserialize_message(data, DiagnosticArray).status:
                 level = int.from_bytes(s.level, 'little') if isinstance(s.level, bytes) else int(s.level)
@@ -127,8 +129,9 @@ class BlackBoxNode(Node):
             return
         self.get_logger().info(f'black box saved: {path} ({len(msgs)} messages)')
         self.saved_pub.publish(String(data=name))
-        bags = sorted(d for d in os.listdir(self.dir) if os.path.isdir(os.path.join(self.dir, d)))
-        for old in bags[:-self.max_bags]:
+        # never the one just written: before the clock is set its date can sort first
+        bags = sorted(d for d in os.listdir(self.dir) if d != name and os.path.isdir(os.path.join(self.dir, d)))
+        for old in bags[:max(0, len(bags) + 1 - self.max_bags)]:
             shutil.rmtree(os.path.join(self.dir, old), ignore_errors=True)
 
 

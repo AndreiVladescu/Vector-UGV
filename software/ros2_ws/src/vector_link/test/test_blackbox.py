@@ -40,12 +40,19 @@ def test_saves_after_the_event_with_every_reason():
     assert b.due(40) is None
 
 
+def test_estop_from_any_mode_once():
+    t = Triggers()
+    t.on_mode('raising')
+    assert t.on_estop('gait', False) is None and t.on_estop('gait', True) == 'e-stop'
+    assert t.on_mode('sentinel') is None and t.on_estop('gait', True) is None
+    assert t.on_estop('wire', True) is None  # the line follows
+    t.on_estop('gait', False)
+    assert t.on_estop('wire', False) is None and t.on_estop('wire', True) == 'e-stop'
+
+
 def test_triggers_once_per_event():
     t = Triggers()
     assert t.on_mode('walk') is None
-    assert t.on_mode('sentinel') == 'e-stop'
-    assert t.on_mode('powering') is None
-    t.on_mode('walk')
     assert t.on_mode('stopping') is None and t.on_mode('spreading') is None and t.on_mode('lowering') is None
     assert t.on_mode('sentinel') is None  # sat down on purpose
     t.on_mode('walk')

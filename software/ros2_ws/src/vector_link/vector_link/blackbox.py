@@ -47,6 +47,7 @@ class Triggers:
     def __init__(self, tilt_deg=45.0):
         self.tilt = math.radians(tilt_deg)
         self.mode = None
+        self.stopped = set()
         self.errors = set()
         self.fallen = False
 
@@ -54,9 +55,13 @@ class Triggers:
         was, self.mode = self.mode, mode
         if mode == 'halted' and was != 'halted':
             return 'leg fault'
-        if mode == 'sentinel' and was == 'walk':  # straight down without lowering: e-stop
-            return 'e-stop'
         return None
+
+    def on_estop(self, source, on):
+        """source: whoever reports it, gait_node or the power board (the button)."""
+        was = bool(self.stopped)
+        (self.stopped.add if on else self.stopped.discard)(source)
+        return 'e-stop' if on and not was else None
 
     def on_diag(self, name, level):
         """level 2 = ERROR; only the leg, power and link reports count."""
