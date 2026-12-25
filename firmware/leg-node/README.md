@@ -49,7 +49,7 @@ The schematic still needs the ADC_VBAT and ADC_6V0 dividers, and the pot inputs 
 - **Off** until the CM5 sends `LEG_CMD` with enable and SYNC is running, and every joint is calibrated.
 - **Wake**: buck on, then per joint: start the pulses at the measured position + 30 µs, make a 5° test move (away from whichever end of the range is near) and check the wiper moved by that much. A servo that ignores its first pulse gets sent past its position and tried again, three times, then the leg faults. Wake pulses stay within the joint's range ± 10°; a wiper below 100 mV or above 3200 mV (feedback wire broken) or further out than that faults the leg before any pulse.
 - **Active**: follows the commanded angles, slew-limited to 400°/s, clamped to the joint limits.
-- **Crouch**: SYNC lost for 100 ms: moves slowly to a crouch, then off after 2 s. SYNC back during the crouch returns to active.
+- **Crouch**: SYNC lost for 100 ms: moves slowly to a crouch, then off after 2 s. SYNC back during the crouch returns to active; after that the leg waits for a new `LEG_CMD` with enable.
 - **E-stop** (pin or SYNC flag): off at once, calibration and self-test included (they reply done, as failed). While the last SYNC carries the flag an off leg doesn't wake, and calibration and self-test answer busy.
 - Joint settings, defaults and saving only while the servos are off: a flash erase stalls the CPU for ~30 ms.
 - **Protection**, in any powered state, goes to fault with the buck off:
@@ -99,7 +99,7 @@ A result is rejected if the slope is outside 0.5–3 mV/µs, the fit is off by m
 
 ```sh
 cmake -S firmware/leg-node -B build/leg-node && cmake --build build/leg-node
-build/leg-node/test_leg                 # 179 checks: restart quirk, protection, config slots, self-test, e-stop, ToF
+build/leg-node/test_leg                 # 706 checks: restart quirk, protection, config slots, self-test, e-stop, ToF
 build/leg-node/test_boot                # bootloader protocol against a RAM flash
 build/leg-node/sim_legs vcan0           # six legs on a virtual CAN bus, bootloader included
 ```
@@ -114,7 +114,7 @@ cmake -S firmware/leg-node/stm32 -B build/leg-stm32 -DBOARD=nucleo -DLEG_ID=1   
 cmake --build build/leg-stm32                                   # -> bootloader.bin, leg-node.bin
 ```
 
-The first time, over SWD (ST-LINK, or the Nucleo's own), with `firmware/stm32c0/flash_swd.sh build/leg-stm32` (asks for each of the three cells in turn; `build/nucleo 1` for one chip). It erases, writes and verifies both images, then write-protects the bootloader pages 0–7 (option bytes `WRP1A_STRT`/`WRP1A_END`; the names are from the G0 and still to be checked on the C0). By hand:
+The first time, over SWD (ST-LINK, or the Nucleo's own), with `firmware/stm32c0/flash_swd.sh build/leg-stm32` (asks for each of the three cells in turn; `build/nucleo 1` for one chip). It erases, writes and verifies both images, then write-protects the bootloader pages 0–7 (option bytes `WRP1A_STRT`/`WRP1A_END`). STM32CubeProgrammer's CLI doesn't have to be on the path: `STM32_PROGRAMMER_CLI=<path>`. By hand:
 
 ```sh
 STM32_Programmer_CLI -c port=SWD -e all -w bootloader.bin 0x08000000 -w leg-node.bin 0x08004000 -rst
@@ -159,6 +159,18 @@ I2C1 at 400 kHz on PB6/PB7; the driver polls every 5 ms. The side board's J-TOF 
 
 On the Nucleo the breakout goes to the same pins on the morpho header. To check a breakout on its own first, the Pololu `VL53L1X` Arduino library's Continuous example on the Uno does the same thing.
 
+## Tests on the chip
+
+`-DSIM_SERVOS=ON` (Nucleo only) puts simulated servos and the side board's analog readings behind the real firmware (`stm32/bench.c`), so a bare Nucleo and a CAN adapter are enough. `test/hil.py` plays the CM5 at 200 Hz and sets the faults over SWD: stalled or dead servos, a broken wiper, power-good, NTC, the e-stop line, a hung main loop, the CAN pin cut off.
+
+```sh
+cmake -S firmware/leg-node/stm32 -B build/hil -DBOARD=nucleo -DLEG_ID=1 -DSIM_SERVOS=ON
+cmake --build build/hil && firmware/stm32c0/flash_swd.sh build/hil 1
+python3 firmware/leg-node/test/hil.py build/hil            # about 2 minutes; or name some: wake estop
+```
+
+On the NUCLEO-C092RC a SYNC is answered in 0.5 ms (99 % within 1.2 ms with 3800 extra frames/s on the bus), the longest 1 ms tick takes 0.73 ms with the servo simulation in it, SYNC loss shows after 100 ms, and after a bus-off the leg is back within 5 ms. The PWM pins stay idle in this build; steps 6 and 10 below still need a real servo and sensor.
+
 ## Nucleo bring-up
 
 In this order; each step only needs the ones before it. `lc` is `ros2 run vector_hw leg_config.py --channel can0`.
@@ -171,7 +183,7 @@ Wiring: Nucleo CAN header to the CANable, 120 Ω at both ends. Servos from the b
 4. **Bootloader over CAN.** `lc flash L1 build/nucleo/leg-node.bin` ends with `L1: running`. This proves the RAM flag survives the reset and the jump back.
 5. **Recovery.** Erase the first application page, `STM32_Programmer_CLI -c port=SWD -e 8 -rst`: fast blink, and `candump` shows one `081` frame. `lc flash` brings it back.
 6. **PWM and ADC.** `lc calibrate L1 --joint coxa` sweeps the servo on PA8. mid and slope should land within a few mV of that servo's row in `docs/servos.md` (different ADC and reference than the Uno). Then femur and tibia.
-7. **Config slots.** Calibrate all three with `--save`, press reset, and `lc read L1` still shows the values. After a second save, `-r32 0x0803F000 1` and `-r32 0x0803F800 1` both read `56454732` (the config magic).
+7. **Config slots.** Calibrate all three with `--save`, press reset, and `lc read L1` still shows the values. After a second save, `-r32 0x0803F000 1` and `-r32 0x0803F800 1` both read `56454733` (the config magic).
 8. **Walking.** SYNC and LEG_CMD from `robot.launch.py hardware:=can can_interface:=can0`: L1 wakes (the LED goes steady) and follows. Pull the CAN cable: it crouches, then turns off after 2 s.
 9. **Bus-off.** With the leg off, short CANH to CANL for a second while `candump` runs. The frames come back within milliseconds of letting go, without a reset.
 10. **ToF.** Plug a breakout into PB6/PB7 with XSHUT on PB5 while it runs. Within a second, bytes 0–1 of `031` follow a hand in front of it. Unplug and replug: it comes back.

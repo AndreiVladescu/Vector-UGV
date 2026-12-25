@@ -7,6 +7,9 @@
 #include "fw_version.h"
 #include "leg.h"
 #include "vl53l1x.h"
+#ifdef SIM_SERVOS
+#include "bench.h"
+#endif
 
 #define ADC_ROUNDS 16
 #define ADC_CH (3 + ADC_EXTRA_CHANNELS)
@@ -203,13 +206,21 @@ static uint32_t hal_now(void *ctx) { (void)ctx; return HAL_GetTick(); }
 static void hal_pwm(void *ctx, int joint, int us)
 {
     (void)ctx;
+#ifdef SIM_SERVOS
+    bench_pwm(joint, us);
+#else
     static const uint32_t ch[3] = {TIM_CHANNEL_1, TIM_CHANNEL_2, TIM_CHANNEL_3};
     __HAL_TIM_SET_COMPARE(&htim, ch[joint], us);
+#endif
 }
 
 static void hal_adc(void *ctx, int ch, uint16_t *out, int n)
 {
     (void)ctx;
+#ifdef SIM_SERVOS
+    bench_adc(ch, out, n);
+    return;
+#endif
     int slot = ch <= ADC_POT2 ? ch : 3 + (ch - ADC_I_LEG);
     if (slot >= ADC_CH) {
         /* not wired on this board: fixed, harmless values */
@@ -227,7 +238,9 @@ static void hal_adc(void *ctx, int ch, uint16_t *out, int n)
 static void hal_buck(void *ctx, bool on)
 {
     (void)ctx;
-#if defined(BOARD_NUCLEO)
+#if defined(SIM_SERVOS)
+    bench_buck(on);
+#elif defined(BOARD_NUCLEO)
     (void)on;
 #else
     HAL_GPIO_WritePin(BUCK_EN_PORT, BUCK_EN_PIN, on ? GPIO_PIN_SET : GPIO_PIN_RESET);
@@ -237,7 +250,9 @@ static void hal_buck(void *ctx, bool on)
 static bool hal_buck_good(void *ctx)
 {
     (void)ctx;
-#if defined(BOARD_NUCLEO)
+#if defined(SIM_SERVOS)
+    return !bench.pg_fail;
+#elif defined(BOARD_NUCLEO)
     return true;
 #else
     return HAL_GPIO_ReadPin(BUCK_PG_PORT, BUCK_PG_PIN) == GPIO_PIN_SET;
@@ -247,7 +262,9 @@ static bool hal_buck_good(void *ctx)
 static bool hal_estop(void *ctx)
 {
     (void)ctx;
-#if defined(BOARD_NUCLEO)
+#if defined(SIM_SERVOS)
+    return bench.estop;
+#elif defined(BOARD_NUCLEO)
     return false;
 #else
     return HAL_GPIO_ReadPin(ESTOP_PORT, ESTOP_PIN) == GPIO_PIN_RESET;
@@ -380,6 +397,9 @@ int main(void)
     adc();
     mcu_can(&hcan, board_node_id());
     tof_start();
+#ifdef SIM_SERVOS
+    bench_init();
+#endif
     HAL_Delay(2); /* the DMA fills the ADC buffer once */
 
     leg_init(&leg, &hal, (const struct leg_config *)CONFIG_ADDR,
@@ -396,11 +416,22 @@ int main(void)
         if (t != last) {
             last = t;
             DBG_PORT->BSRR = DBG_PIN;
+#ifdef SIM_SERVOS
+            while (bench.hang)
+                ;
+            uint32_t t0 = SysTick->VAL; /* counts down */
+            bench_step();
+#endif
             tof_poll(t);
             leg_tick(&leg);
             led(t);
             HAL_IWDG_Refresh(&hiwdg);
             DBG_PORT->BRR = DBG_PIN;
+#ifdef SIM_SERVOS
+            uint32_t us = (HAL_GetTick() - t) * 1000 + t0 / 48 - SysTick->VAL / 48;
+            if (us > bench.tick_max_us)
+                bench.tick_max_us = us;
+#endif
         }
     }
 }
