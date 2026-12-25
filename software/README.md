@@ -8,7 +8,7 @@ Packages in `ros2_ws/src/`:
 - `vector_hw`: ros2_control hardware for the leg nodes over SocketCAN, plus `sim_legs` (the leg firmware logic with simulated servos) and `leg_config.py` (calibration and settings over CAN)
 - `vector_bringup`: launch files, controller config, rviz config, Gazebo worlds
 - `vector_link`: ExpressLRS (`elrs.py`), the cmd_vel mux and link watchdog, the operator page
-- `vector_nav`: waypoint follower and obstacle grid
+- `vector_nav`: GPS waypoint follower, lidar SLAM with a goal planner, obstacle grid
 - `vector_tof`: the nose board's VL53L8CX
 - `vector_io`: the carrier's IO MCU over UART2 (lidar, GNSS, ELRS frames, LoRa, housekeeping) and its flasher
 - `vector_imu`: LSM6DSV16X on the carrier and MMC5983MA on the nose board -> `imu`, `mag`
@@ -25,7 +25,7 @@ sudo apt update
 sudo apt install ros-jazzy-desktop ros-jazzy-ros2-control ros-jazzy-ros2-controllers \
   ros-jazzy-xacro ros-jazzy-teleop-twist-keyboard ros-jazzy-plotjuggler-ros \
   ros-jazzy-ros-gz ros-jazzy-gz-ros2-control ros-jazzy-robot-localization \
-  ros-jazzy-nmea-navsat-driver ros-jazzy-joint-state-publisher-gui \
+  ros-jazzy-nmea-navsat-driver ros-jazzy-slam-toolbox ros-jazzy-joint-state-publisher-gui \
   python3-colcon-common-extensions python3-can can-utils
 pip install --user --break-system-packages cantools
 ```
@@ -72,7 +72,7 @@ ros2 launch vector_bringup sim_gazebo.launch.py world:=rough rviz:=true
 
 Same controllers and gait node, with masses from `legs.yaml` and the joint effort capped at MG996R stall (1.08 N·m). Joint torques are in the `effort` field of `/joint_states`, ground truth pose on `/ground_truth`, IMU on `/imu`. Gazebo's position control is an idealised servo, so trust standing torques more than walking peaks.
 
-Worlds: `flat`, `slope` (8°), `rough` (40 slabs, 1–3 cm, fixed layout). `level:=true` (or `ros2 param set /gait_node level true`) feeds the IMU tilt back into the body pose. On the 8° slope the body goes from −8.0° to 0.0°.
+Worlds: `flat`, `slope` (8°), `rough` (40 slabs, 1–3 cm, fixed layout), `rooms` (two rooms with a 1.1 m door, for SLAM). `level:=true` (or `ros2 param set /gait_node level true`) feeds the IMU tilt back into the body pose. On the 8° slope the body goes from −8.0° to 0.0°.
 
 The lidar and the leg ToF sensors are simulated too: a 360-ray GPU lidar on `/scan` (5 Hz, 0.15–6 m, like the LDS02RR, at the `lidar` frame on the cover) and one ray per `<leg>_tof` (1.3 m), which `sim_tof.py` turns into the same `legs/<leg>/tof` Range messages `leg_monitor` publishes. So `nav:=true` runs the obstacle map on them. They render, so a headless Gazebo starts with `--headless-rendering`. Standing on flat ground every leg ray meets the ground about 0.4 m out; a wall put 1 m ahead reads 0.94 m on the lidar and 0.92 m in the map (`test_gazebo_sensors.py`).
 
@@ -182,6 +182,22 @@ The receiver is any NMEA module on UART0 (GPIO14 TX, GPIO15 RX, 3.3 V), 115200 b
 `obstacles.py` (also started by `nav.launch.py`) keeps what sticks out of the ground for 3 s in `odom`: where YOLO's objects meet the ground (the lowest mask pixel per column, projected from the camera pose on flat ground), the nose ToF zones and the six leg ToF rays more than 5 cm above the ground. It publishes `obstacles/grid` (OccupancyGrid, for Foxglove) and `obstacles/clearance` (free metres straight ahead, and the side with more room). The follower stops with less than 0.6 m free, and after 2 s steps sideways around it; without obstacle data it walks on GNSS alone.
 
 `navsat_transform` needs an absolute heading from the IMU (0 = east). Gazebo's IMU has one; on the robot it comes from `imu_node.py` with the nose board's compass (below). Without the nose board the IMU's yaw is gyro only and `nav:=true` has no heading.
+
+## SLAM and goals on the map
+
+For indoors and near buildings: `slam:=true` next to `nav:=true` swaps GNSS and the compass for the lidar. `slam_toolbox` matches the scans against its map (`map -> odom`), `ekf_odom` stays, and `map_goal.py` walks to a point on the map. Config in `vector_nav/config/slam.yaml`.
+
+```sh
+ros2 launch vector_bringup robot.launch.py hardware:=can io_port:=/dev/ttyAMA2 imu:=true nav:=true slam:=true
+ros2 launch vector_bringup sim_gazebo.launch.py world:=rooms nav:=true slam:=true rviz:=true   # two rooms and a door
+ros2 run vector_nav map_goal.py send 4.8 -0.6 -90      # x, y in m from where it started, heading in deg (optional)
+ros2 run vector_nav map_goal.py cancel
+ros2 service call /slam_toolbox/serialize_map slam_toolbox/srv/SerializePoseGraph "{filename: /tmp/rooms}"
+```
+
+A goal can also come from the 2D goal button in rviz or Foxglove (`goal_pose`). Every second it plans again with A* over `map` and `obstacles/grid`, so things only the camera or the ToF sensors see count too; it keeps the body centre 0.3 m from everything and may cross parts it hasn't seen yet. It stops while the lidar or the position is stale, ends when the robot sits down or is e-stopped, and gives up after 30 s without a way. Progress is on `mission/status`. On the robot: `NAV=true` and `SLAM=true` in `/etc/vector.env`.
+
+In Gazebo (`test_gazebo_slam.py`) it walks 6.8 m into the other room, around a crate put in its way after it set off, and stops 0.11 m from the goal. The position is 4.5 cm off at the end; legs and gyro alone are 41 cm off. `slam_toolbox` takes about 2 % of a desktop core and 55 MB. The lidar sees 6 m and is weak in direct sun, so open ground stays with GNSS.
 
 ## Operator page demo
 
@@ -309,7 +325,7 @@ Ultralytics itself runs the same ONNX model at half the speed and needs 430 MB, 
 ros2 run vector_gait gait_report src/vector_description/config/legs.yaml --mass 3.38 --com-x -0.0086
 colcon test --ctest-args -LE gazebo          # unit tests, kinematic sim, CAN loop (skips without vcan0)
                                              # also checks that the DBC, firmware, C++ and leg_config.py agree
-colcon test --ctest-args -L gazebo           # headless Gazebo: flat walk, slope leveling, rough walk
+colcon test --ctest-args -L gazebo           # headless Gazebo: flat walk, slope leveling, rough walk, GNSS, sensors, SLAM
 colcon test-result --verbose
 ```
 

@@ -7,6 +7,7 @@
 - Calibrate the AI camera (`tools/calibrate_camera.py` with a printed checkerboard): the ground projection and the ToF fusion use the datasheet 66 deg across (±3 deg), the vertical angle from the frame's shape.
 - LTE on the plug-in board: run `setup.sh` with `LTE=/dev/ttyAMA4 LTE_APN=<apn>`, check how its PWRKEY pin starts it (`LTE_PWRKEY`), that 921600 baud holds without flow control (else `LTE_BAUD=460800`), then a drive over LTE with the operator page.
 - On the carrier: set `imu_axes`, `mag_axes` from the board layouts and calibrate the compass in the robot; set `lidar_yaw` and `lidar_clockwise` once the LDS02RR is mounted (an object on one side shows the direction).
+- SLAM on the robot: check `slam_toolbox` and `map_goal.py` CPU on the Pi 5, walk a room and compare the map with a tape measure, and see whether the knees show up in the scan (`min_laser_range` 0.3 m).
 - Leg node on the Nucleo: bring-up steps 1–5, and 6–9 with simulated servos (`test/hil.py`, and walking as L1 among five simulated legs). Left: 6–8 with a servo on PA8 and its wiper on PA0, 9 (short CANH to CANL), 10 with a VL53L1X on PB6/PB7, XSHUT PB5. Then the same with `-DNUCLEO_CAN_PA11=ON`.
 - Power node on the Nucleo: runs without the BMS and charger (reports the fault, answers CAN, saves). Left: the BQ76942 and BQ25798 themselves.
 - IO MCU bring-up (link, status, motor PWM and buzzer timing checked on the Nucleo): the LDS02RR motor loop on the real motor (PWM at 30 kHz; the makerspet adapter uses about 10 kHz) and the buzzer frequency.

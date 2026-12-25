@@ -57,12 +57,12 @@ A module mount on four hex standoffs fits over the lidar. There are plates for a
 
 ## Software
 
-ROS 2 Jazzy in Docker on the robot: gaits that keep every joint inside its limits, outdoor navigation on GNSS and compass, obstacle maps from camera, lidar and distance sensors, and a web page to drive it from a phone. The camera runs YOLO11n on its own sensor. The leg, power and IO controllers have their own C firmware with a CAN bootloader.
+ROS 2 Jazzy in Docker on the robot: gaits that keep every joint inside its limits, outdoor navigation on GNSS and compass, lidar SLAM indoors and near buildings, obstacle maps from camera, lidar and distance sensors, and a web page to drive it from a phone. The camera runs YOLO11n on its own sensor. The leg, power and IO controllers have their own C firmware with a CAN bootloader.
 
 ## Status
 
 - Tested on development boards: leg, power and IO firmware, the CAN bus at full load (638,000 frames, no errors), the camera and the control loop on a Raspberry Pi 5.
-- Tested in simulation: walking, slopes, rough ground, GNSS navigation.
+- Tested in simulation: walking, slopes, rough ground, GNSS navigation, SLAM through two rooms (6.8 m walked, 4.5 cm position error).
 - Not built yet: the boards are designed but not ordered, and the body is still to be printed. `docs/todo.md` has what's left.
 
 ## Repository

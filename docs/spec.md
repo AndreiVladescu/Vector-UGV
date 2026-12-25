@@ -150,11 +150,12 @@ The leg loop runs at 1 kHz: PWM out, ADC in, soft-start, VL53L1X read, watchdog.
 
 **Remote access.** Tailscale on Wi-Fi and LTE. The UI is Foxglove through `foxglove_bridge`. Don't run DDS over LTE; if several hosts ever need ROS traffic, use `rmw_zenoh`.
 
-**Vision.** The camera (CSI) runs on the host and hands raw frames to the vision container. The AI camera's IMX500 runs YOLO11n at 640×320 on the sensor over a 2:1 band of it, which is also the 1920×960 stream (15 fps; the operator page draws the detections over the video and switches between boxes, YOLO11n-seg masks and off); YOLO26n from an ONNX export with ONNX Runtime is the CPU fallback (no PyTorch on the robot; on an idle Pi 5: segmentation at 320 px 12 fps, detection at 480 px 7 fps, about 150 MB). It publishes detections and the class mask into ROS; the video goes to MediaMTX as RTSP and WebRTC, and the operator page draws the detections over it. The camera is for obstacle avoidance; position comes from GNSS.
+**Vision.** The camera (CSI) runs on the host and hands raw frames to the vision container. The AI camera's IMX500 runs YOLO11n at 640×320 on the sensor over a 2:1 band of it, which is also the 1920×960 stream (15 fps; the operator page draws the detections over the video and switches between boxes, YOLO11n-seg masks and off); YOLO26n from an ONNX export with ONNX Runtime is the CPU fallback (no PyTorch on the robot; on an idle Pi 5: segmentation at 320 px 12 fps, detection at 480 px 7 fps, about 150 MB). It publishes detections and the class mask into ROS; the video goes to MediaMTX as RTSP and WebRTC, and the operator page draws the detections over it. The camera is for obstacle avoidance; position comes from GNSS or the lidar.
 
-**Navigation.** All testing happens outdoors, so GNSS (plus the compass) is the primary sensor, and there's no loop-closing SLAM.
-- Position: leg odometry and the IMU gyro fused with GNSS in `robot_localization` (`navsat_transform` for the GNSS side).
-- Missions: GPS waypoints sent over LTE; a small waypoint follower first, Nav2 only if memory allows.
+**Navigation.** Two ways to know where it is, picked at start: GNSS and the compass in the open, lidar SLAM indoors and near buildings, where GNSS is poor and there are walls within the lidar's 6 m.
+- Position with GNSS: leg odometry and the IMU gyro fused with it in `robot_localization` (`navsat_transform` for the GNSS side).
+- Position with SLAM: `slam_toolbox` matches the lidar scans, corrects the drift of legs and gyro and closes loops. It uses the IMU's gyro but no compass.
+- Missions: GPS waypoints sent over LTE, or a goal on the SLAM map, with A* over the map and the obstacle grid. Both use the same small follower; Nav2 only if memory allows.
 - Obstacles: a local costmap around the robot. The segmentation mask is projected onto the ground using the camera pose (leg angles plus IMU tilt); YOLO boxes give an object's distance from where their bottom edge meets the ground; the leg ToF rays add true 3D points near the feet; the nose board's VL53L8CX gives measured distance ahead, fused with the camera mounted on the same board.
 - A YOLO-seg model fine-tuned for trail vs not-trail (RELLIS-3D, RUGD, own footage) comes later; COCO classes cover people, vehicles and animals first.
 - The robot walks at 5–15 cm/s, so 5–10 fps of perception is enough.
