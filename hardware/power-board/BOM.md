@@ -9,7 +9,7 @@ Parts shared with the side boards (the NTC, BAT54J) use the same MPN. Passives h
 | Qty | Part | Value / MPN | Package | ~€ | Notes |
 |---|---|---|---|---|---|
 | 1 | BMS | BQ7694202PFBR | TQFP-48 | 4.50 | the 02 variant boots with REG1 on at 3.3 V, which starts the MCU; I2C with CRC. Cells on VC1, VC2, VC3, VC10, VC4–VC9 shorted to VC3 |
-| 2 | Pack FETs (CHG, DSG) | BSC010N04LSATMA1 | SuperSO8 | 4.00 | high side, back to back; 20 A peak. Any 40 V, ≤ 5 mΩ part would do, these have margin; out of stock at LCSC, where BSC022N04LSATMA1 (2.2 mΩ, same footprint) is $0.52 |
+| 2 | Pack FETs (CHG, DSG) | BSC010N04LSATMA1 | SuperSO8 | 4.00 | high side, back to back; 20 A peak. Any 40 V, ≤ 5 mΩ part would do, these have margin; from Mouser, LCSC has none |
 | 1 | Pre-discharge FET | DMP3099L | SOT-23 | 0.20 | Q202 |
 | 1 | Pre-discharge resistor | 22 Ω 1.5 W pulse-rated, CRCW251222R0JNEGHP (Vishay) | 2512 | 0.50 | R214, the only inrush limit for the input caps on VBAT: 0.76 A peak at 16.8 V. Into a short it takes 2.6 J before the 200 ms pre-discharge timeout |
 | 1 | DSG gate resistor | 1k | 0603 | 0.01 | R211: slows the turn-off, so BAT+ doesn't spike |
@@ -27,7 +27,7 @@ Parts shared with the side boards (the NTC, BAT54J) use the same MPN. Passives h
 | Qty | Part | Value / MPN | Package | ~€ | Notes |
 |---|---|---|---|---|---|
 | 1 | Charger | BQ25798RQMR | VQFN-HR 4×4 | 4.50 | single input: VAC1/VAC2 tied to VBUS, ACDRV1/2 to GND (datasheet 7.3.5.2), no input FETs. PROG 17.4k: 1.5 MHz, 4S |
-| 1 | Inductor | XAL5030-102MEC (1 µH) | 5×5 mm | 2.50 | Coilcraft is €2–3 at Mouser and $8.40 at LCSC; the LCSC alternative is in `hardware/BOM_LCSC.csv` |
+| 1 | Inductor | XAL5030-102MEC (1 µH) | 5×5 mm | 2.50 | Coilcraft, €2–3 at Mouser and $8.40 at LCSC |
 | 1 | PD sink | CYPD3177-24LQXQ (Infineon) | QFN-24 | 1.90 | asks for 20 V, set by resistors; I2C left open (its address 0x08 is the BMS's) |
 | 1 | J-USBC | USB4125-GF-A (GCT) | SMT, horizontal | 1.00 | power only, CC1 and CC2 to the CYPD3177 (`interfaces.md`) |
 | 1 | VBUS TVS | SMBJ20A | SMB | 0.30 | |
