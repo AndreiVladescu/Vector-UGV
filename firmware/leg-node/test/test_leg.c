@@ -287,6 +287,30 @@ static void test_watchdog(void)
     run(&s, &h, 2500);
     CHECK(s.leg.state == LEG_OFF);
     CHECK(!s.buck);
+
+    /* a restarted CM5 sends SYNC before any command: the old enable doesn't count */
+    struct can_frame_t f;
+    struct sync_msg sm = {0};
+    can_pack_sync(&f, &sm);
+    for (int i = 0; i < 500; i++) {
+        leg_frame(&s.leg, &f);
+        leg_sim_tick(&s);
+        CHECK(s.leg.state == LEG_OFF);
+    }
+    h.sync = true; /* commands are back too */
+    run(&s, &h, 2000);
+    CHECK(s.leg.state == LEG_ACTIVE);
+
+    /* an e-stop during the crouch still needs a new enable */
+    h.sync = false;
+    run(&s, &h, 200);
+    CHECK(s.leg.state == LEG_CROUCH);
+    s.estop = true;
+    run(&s, &h, 10);
+    s.estop = false;
+    h.sync = true;
+    run(&s, &h, 1000);
+    CHECK(s.leg.state == LEG_OFF && (s.leg.faults & FAULT_ESTOP));
 }
 
 static void test_estop(void)

@@ -704,7 +704,10 @@ void leg_tick(struct leg *l)
         }
         break;
     case LEG_CROUCH:
-        if (estop || !l->enable || t - l->entered > CROUCH_MS) {
+        if (estop || !l->enable) {
+            enter(l, LEG_OFF);
+        } else if (t - l->entered > CROUCH_MS) {
+            l->enable = false; /* the last command is stale: SYNC alone mustn't wake the leg */
             enter(l, LEG_OFF);
         } else if (!sync_lost) {
             l->faults &= ~FAULT_WATCHDOG;
