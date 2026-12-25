@@ -20,18 +20,18 @@ Four designs, five boards:
 | Nose board | 1 | 4 | VL53L8CX front ToF, MMC5983MA compass, Pi camera mount |
 
 ```
-[120Ω] L3 ─ L2 ─ L1 ── CM5 carrier ── R1 ─ R2 ─ R3 ── power board [120Ω]      one CAN bus, 1 Mbit/s
-       └ side board L ┘                └ side board R ┘
+[120Ω] R1 ─ L1 ─ R2 ── CM5 carrier ── L2 ─ L3 ─ R3 ── power board [120Ω]      one CAN bus, 1 Mbit/s
+       └ front board ┘                 └ rear board ┘
 
-power board ──VBAT──► side L, side R, carrier (3× XT30; the carrier makes its own 5 V)
+power board ──VBAT──► front and rear side board, carrier (3× XT30; the carrier makes its own 5 V)
 carrier ──J-NOSE (I2C, 3V3) + CSI ribbon──► nose board
 ```
 
 ### Side board (×2)
 
-Both sides use the same PCB, rotated 180°, at most 100 mm long. Each side board carries three independent leg cells, and the CAN bus between those cells is just traces. A leg cell has:
+The same PCB twice, one across the front of the hull and one across the rear, 87.5 × 50.7 mm. Each side board carries three independent leg cells, and the CAN bus between those cells is just traces. A leg cell has:
 
-- **MCU:** STM32C092KCT6 (LQFP32) with a 40 MHz crystal for FDCAN (the same part as the carrier's MCP251863); the core runs from the internal 48 MHz. It has FDCAN in hardware and a factory CAN bootloader. Pin map in `firmware/leg-node/README.md`.
+- **MCU:** STM32C092KCT6 (LQFP32) with a 40 MHz crystal for FDCAN (the same part as the carrier's MCP251863); the core runs from the internal 48 MHz. It has FDCAN in hardware. Pin map in `firmware/leg-node/README.md`.
 - **CAN transceiver:** TCAN332DR (SOIC-8), a 3.3 V-only part.
 - **Servo buck:** TPS56A37RPAR (28 V in, 10 A, 3×3 mm HotRod QFN) set to 6.0 V, switched by the MCU through EN. Three servos near stall draw about 7.5 A.
 - **Current sense:** one 10 mΩ shunt and an INA181 for the whole leg. The load on each joint comes from the pot error (commanded minus measured angle).
@@ -39,10 +39,10 @@ Both sides use the same PCB, rotated 180°, at most 100 mm long. Each side board
 - **PWM:** the outputs are tri-stated before power-off, otherwise the servo gets back-powered through the signal pin.
 - **ToF:** a VL53L1X on its own I2C bus, so there's no address clash (2.54 mm header 1×04: 3V3, GND, SDA, SCL). The sensor sits on a breakout on the tibia, facing out in front of the leg; pinout in `interfaces.md`.
 - **Protection:** a fuse or PTC per cell, an NTC at the buck, VBAT and 6 V rail sensing.
-- **Leg ID:** three solder jumpers to 3V3 per cell, read as GPIOs with pull-downs: two give the cell's position on the board, one (shared by the board) the side. Details in `interfaces.md`.
+- **Leg ID:** three solder jumpers to 3V3 per cell, read as GPIOs with pull-downs: two give the cell's position on the board, one (shared by the board) front or rear. Details in `interfaces.md`.
 - **SWD:** pads for debugging and recovery.
 
-Shared on the board: an XT30 input, a low-Iq 3.3 V buck (stays on in Sentinel), CAN in/out on JST-XH, and a termination jumper, closed only on side board L.
+Shared on the board: an XT30 input, a low-Iq 3.3 V buck (stays on in Sentinel), CAN in/out on JST-XH, and a termination jumper, closed only on the front board.
 
 About 24 MCU pins in total: 3 PWM, 8 ADC, 3 CAN, 1–2 oscillator, 2 ToF, 3 SWD/NRST, 3 buck control/LED. Check the fit in CubeMX before layout.
 
@@ -116,12 +116,11 @@ Classic CAN at 1 Mbit/s. SYNC, commands and state for six legs at 200 Hz plus st
 
 CAN was picked over RS-485 for its hardware CRC, retransmit and arbitration. A babbling node goes bus-off on its own, and SocketCAN tooling is good. The CH32V003 was dropped because it has no CAN, only 16 KB / 2 KB of memory, and no practical way to flash it from Linux.
 
-Every leg has a heartbeat watchdog. If the bus goes quiet, it crouches under control and then cuts its servos. A second bus wouldn't help: losing a side stops the walking anyway.
+Every leg has a heartbeat watchdog. If the bus goes quiet, it crouches under control and then cuts its servos. A second bus wouldn't help: losing a board stops the walking anyway.
 
 All MCUs get flashed from the CM5:
-1. **Normal:** our own 7 KB CAN bootloader (CAN IDs from the leg ID, CRC-checked image, 200 ms listen window after reset); `leg_config.py flash` does one leg or all of them. ST's OpenBootloader was dropped: it's larger and doesn't know the leg ID.
-2. **Fallback:** the factory FDCAN ROM bootloader (AN2606/AN5405), one node at a time.
-3. **Recovery:** SWD through OpenOCD's `linuxgpiod` driver on CM5 GPIOs. No ST-LINK needed.
+1. **Normal:** our own 7 KB CAN bootloader (CAN IDs from the leg ID, CRC-checked image, 200 ms listen window after reset); `leg_config.py flash` does one leg or all of them.
+2. **Recovery:** SWD through OpenOCD's `linuxgpiod` driver on CM5 GPIOs. No ST-LINK needed.
 
 ## Power and weight
 
@@ -196,5 +195,4 @@ Bring-up order:
 
 ## Open
 
-- Side board length (depends on the chassis).
 - Connector choices marked TBD in `interfaces.md`.

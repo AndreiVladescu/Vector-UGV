@@ -21,7 +21,7 @@ For one robot, counted from the schematics. Signal cables are 26 AWG; the pack l
 | VBAT to side boards and carrier | 3 | XT30U-F on both ends |
 | J-SYSCTL | 1 | XHP-6 both ends |
 | CAN, carrier to each side board | 2 | XHP-4, 1×4 Dupont |
-| CAN, side board R to power board | 1 | XHP-4 both ends |
+| CAN, rear side board to power board | 1 | XHP-4 both ends |
 | Servo | 18 | 1×4 Dupont: move the servo's three contacts over and add the wiper |
 | Leg ToF | 6 | 1×4 Dupont on the board, soldered or Dupont on the breakout |
 | Lidar | 1 | XHP-4 (data, 5 V) and XHP-2 (motor), the lidar's own plugs on the other end |
@@ -42,6 +42,7 @@ Lengths in the 3D model, plug to plug: VBAT cables 62–99 mm, pack lead 174, J-
 | JST PHR-2 with leads | 2 |
 | CR1220 for the carrier's clock | 1 |
 | 868 MHz and GNSS antennas with U.FL | 1 each |
+| 2.4/5 GHz antenna with U.FL, for the CM5's own connector | 1: the module's built-in antenna sits under the cooler and the cover; `setup.sh` switches it over (`dtparam=ant2`) |
 | Zip ties, 2.5 mm, black | 93 (150) |
 | Black braided sleeve, 6 mm | 2.1 m (3 m), over the leg bundles outside the body |
 | M3×8 button head | 12: cover 4, battery case 4, its end cap 2, nose pod 2 |
@@ -53,6 +54,10 @@ Lengths in the 3D model, plug to plug: VBAT cables 62–99 mm, pack lead 174, J-
 
 The screws are for the parts around the hull; the legs' and the hull's own aren't counted.
 
+## Connecting the pack
+
+XT60 first, then the balance plug; to unplug, the balance plug first. With only the balance plug in, the sense leads would carry the board's current. Before the first time, check with a meter that the balance plug's black wire lands on the J202 pin marked B- and that the taps rise by one cell each toward 4S+.
+
 ## Power rails
 
 Currents and loads are in `docs/power-budget.md`. No 5 V on the side boards: the CAN transceivers are 3.3 V parts (TI TCAN332DR).
@@ -62,13 +67,13 @@ PACK 4S LiPo 5000 mAh (13.2–16.8 V)
 │
 └─ POWER BOARD ── BQ7694202 high-side FETs ── VBAT        (charging: BQ25798, USB-C PD 20 V)
    │
-   ├─ XT30 ── VBAT ──► SIDE BOARD L
+   ├─ XT30 ── VBAT ──► FRONT SIDE BOARD
    │                     ├─ TPS56A37 ── 6V0_LEG1 ── 3× MG996R (+ pots)
    │                     ├─ TPS56A37 ── 6V0_LEG2 ── 3× MG996R (+ pots)
    │                     ├─ TPS56A37 ── 6V0_LEG3 ── 3× MG996R (+ pots)
    │                     └─ TPS62933 ── 3V3 ── 3× STM32C092, 3× CAN transceiver, 3× VL53L1X, 3× INA181
    │
-   ├─ XT30 ── VBAT ──► SIDE BOARD R   (same as L)
+   ├─ XT30 ── VBAT ──► REAR SIDE BOARD   (the same)
    │
    ├─ XT30 ── VBAT ──► CARRIER
    │                     └─ TPS56A37 ── 5V ── 2× USB-C, fan, lidar, plug-in A7670E board
