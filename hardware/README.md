@@ -43,7 +43,14 @@ Lengths in the 3D model, plug to plug: VBAT cables 62–99 mm, pack lead 174, J-
 | CR1220 for the carrier's clock | 1 |
 | 868 MHz and GNSS antennas with U.FL | 1 each |
 | Zip ties, 2.5 mm | 93 (150) |
-| M3 heat-set inserts and screws | see the 3D model |
+| M3×8 button head | 12: cover 4, battery case 4, its end cap 2, nose pod 2 |
+| M3×10 button head | 11: lidar 3, front hull cover 4, nose pod 2, cable clamp 2 |
+| M3×16 button head | 1: lidar, the post with the open top |
+| M3 nuts | 14 captive in the prints |
+| M2.5×6 button head and M2.5 heat-set inserts | 7: carrier 4, power board 3 |
+| Module mount | 4 hex standoffs 30 mm F-F, 4 of 25 mm M-F, 4 set screws M3×16, 4 washers, 4 nuts, 4 countersunk M3×10, and 4 more for each module |
+
+The screws are for the parts around the hull; the legs' and the hull's own aren't counted.
 
 ## Power rails
 
