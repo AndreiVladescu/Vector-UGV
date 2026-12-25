@@ -11,7 +11,7 @@ Built for the [PCBWay 9th Project Design Contest](https://www.pcbway.com/activit
 | | |
 |---|---|
 | Legs | 6 legs, 18 MG996R servos, each with its potentiometer wired out for position feedback |
-| Size | 181 mm to the top of the lidar, 58 mm under the belly |
+| Size | 183 mm to the top of the lidar, 58 mm under the belly |
 | Weight | about 3.4 kg (from the CAD) |
 | Battery | 4S 5000 mAh LiPo, charged over USB-C at 60 W |
 | Runtime | 40–70 min walking, 4–6.5 h keeping watch (estimated) |
