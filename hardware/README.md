@@ -45,15 +45,20 @@ Lengths in the 3D model, plug to plug: VBAT cables 62–99 mm, pack lead 174, J-
 | 2.4/5 GHz antenna with U.FL, for the CM5's own connector | 1: the module's built-in antenna sits under the cooler and the cover; `setup.sh` switches it over (`dtparam=ant2`) |
 | Zip ties, 2.5 mm, black | 93 (150) |
 | Black braided sleeve, 6 mm | 2.1 m (3 m), over the leg bundles outside the body |
-| M3×8 button head | 12: cover 4, battery case 4, its end cap 2, nose pod 2 |
-| M3×10 button head | 11: lidar 3, front hull cover 4, nose pod 2, cable clamp 2 |
-| M3×16 button head | 1: lidar, the post with the open top |
-| M3 nuts | 14 captive in the prints |
+| M3×6 / ×8 / ×10 button head | 22 / 95 / 64 (30 / 110 / 75); the hip bracket's heads at most 1.7 mm high |
+| M3×12 / ×16 / ×25 button head | 7 / 73 / 6 (10 / 85 / 8) |
+| M3×8 / ×12 countersunk | 16 / 2 (20 / 4) |
+| M3×10 set screw | 6 (8) |
+| M3 nuts, washers | 49 (60), 26 (35) |
+| M2.5×16, M2.5 washers 6 × 0.5 mm | 36 (45), 72 (90) |
+| M2×8 countersunk with nuts | 12 (15): leg distance sensors |
+| ST2.2×9.5 self-tapping | 72 (90): servo tabs; measure a real tab first |
 | M2.5×6 button head and M2.5 heat-set inserts | 7: carrier 4, power board 3 |
-| CM5 spacers, M2.5, 4.0 mm long | 4: they match the connector's 4 mm stack, which leaves 2.5 mm under the module |
+| M2.5×10 with 4.0 mm nylon spacers | 4: CM5; the spacers match the connector's 4 mm stack, which leaves 2.5 mm under the module |
+| M2×6 with nuts, M2×4 self-tapping | 4, 2: camera, nose board |
 | Module mount | 4 hex standoffs 30 mm F-F, 4 of 25 mm M-F, 4 set screws M3×16, 4 washers, 4 nuts, 4 countersunk M3×10, and 4 more for each module |
 
-The screws are for the parts around the hull; the legs' and the hull's own aren't counted.
+The screws are for the whole robot without the module mount; the 18 servo centre screws come with the servos. Where each one goes is in `mechanical/README.md`.
 
 ## Connecting the pack
 
