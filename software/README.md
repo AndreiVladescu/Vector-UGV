@@ -297,7 +297,7 @@ On the Pi 5 2 GB, CPU only, with the control stack running alongside (SYNC never
 | yolo26n, 320 px | 14.4 (camera-limited) | 86 ms | 136 MB |
 | yolo26n, 480 px | 7.2 | 167 ms | 162 MB |
 
-The stream is the camera's frame size, H.264 at `stream_kbps` (default 2500). The vertical angle the ToF fusion and the obstacle projection use comes from the frame's shape (66 degrees across, square pixels). The CPU fallback gets a 320 px copy of the frame.
+The stream is the camera's frame size, H.264 at `stream_kbps` (default 2500). The vertical angle the ToF fusion and the obstacle projection use comes from the frame's shape (66 degrees across, square pixels). `tools/calibrate_camera.py rtsp://<robot>:8554/yolo` measures the angle with a printed checkerboard; put it in `cam_hfov_deg` in `localization.yaml` and in `CAMERA_HFOV` (with a decimal point) for compose. The CPU fallback gets a 320 px copy of the frame.
 
 With the nose board fitted, `tof_front` (`vector_tof`, started with `hardware:=can`) runs the VL53L8CX through ST's ULD on `/dev/i2c-1`: `nose/tof/points` (a point per zone) and `nose/tof/depth` (8x8 metres, NaN = nothing). `yolo_node` takes the zones behind each box, uses a low percentile so the object wins over the background, prints the distance on the stream and publishes `~/detections_3d`. The ULD sources, with the sensor's firmware, are downloaded at build time from ST's X-CUBE-TOF1 (BSD-3-Clause), pinned by hash. The zone grid's orientation (`flip_x`, `flip_y`) needs a check on the bench: a hand in the top left corner should show in row 0, column 0 of the depth image.
 

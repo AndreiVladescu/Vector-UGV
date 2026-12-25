@@ -63,7 +63,7 @@ services:
     image: vector-vision
     profiles: [vision]
     # ONNX models in the models volume, made once by the export image (software/vision/Dockerfile)
-    command: python3 yolo_node.py --ros-args -p model:=models/${YOLO_MODEL:-yolo26n-seg-320.onnx} -p width:=${CAMERA_WIDTH:-640} -p height:=${CAMERA_HEIGHT:-480} -p stream:=rtsp://127.0.0.1:8554/yolo
+    command: python3 yolo_node.py --ros-args -p model:=models/${YOLO_MODEL:-yolo26n-seg-320.onnx} -p width:=${CAMERA_WIDTH:-640} -p height:=${CAMERA_HEIGHT:-480} -p cam_hfov_deg:=${CAMERA_HFOV:-66.0} -p stream:=rtsp://127.0.0.1:8554/yolo
     volumes: [models:/ws/vision/models]
     restart: unless-stopped
 
