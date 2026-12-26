@@ -1,16 +1,18 @@
-# V.E.C.T.O.R.: a six-legged robot that walks out, lies down and keeps watch
+# V.E.C.T.O.R.: open-source hexapod with SLAM and modular boards
 
 Theme: Robotics.
 
 ## Elevator pitch
 
-V.E.C.T.O.R. is an open-source hexapod that maps its surroundings with lidar SLAM, walks through them on its own, and is built on custom PCBs with swappable modules on top.
+V.E.C.T.O.R. is an open-source hexapod, using SLAM for autonomous walking and built with customizable modular extension boards.
 
 ## Description
 
-V.E.C.T.O.R. is an open 18-servo walking robot, built as a research platform for outdoor work. It walks to a spot, lowers its body to the ground and switches its legs off completely. From then on it is a sensor station with a camera, radio, GNSS and a 4G link, using an estimated 9–15 W instead of the 40–70 W of walking. When it has to move, it reads where every joint really is and starts each servo there, so it stands up without a jerk.
+V.E.C.T.O.R. is an open-source hexapod, using SLAM for autonomous walking and built with customizable modular extension boards. It has 18 servos with position feedback, a controller for each leg on a shared CAN bus, and a Raspberry Pi CM5 running ROS 2.
 
-Hobby servos can't normally do that: they don't tell anyone their position and jump to the first command they get. Each MG996R here has one extra wire on its own potentiometer. A small controller per leg calibrates that signal, checks at every wake-up that each servo follows, and cuts the leg's power on overload, heat or a lost link.
+When stationary, the robot can rest on its belly with the servos unpowered. The camera, radio, GNSS and 4G link stay on, at an estimated 9–15 W, compared with 40–70 W for the servos alone when walking. This mode is called Sentinel Stance.
+
+Standard hobby servos do not report their position and jump to the first command they receive. Each MG996R here has a wire added to its potentiometer, so its angle can be measured. The leg controller calibrates this signal, powers each servo up at its measured angle, and cuts power to the leg on overload, overheating or loss of communication.
 
 ## The boards
 
@@ -25,7 +27,7 @@ All eight STM32s are the same part. One CAN bus at 1 Mbit/s runs from the front 
 
 ## Safety
 
-- When the main computer goes quiet for 100 ms, the legs lower the body slowly and switch off 2 s later.
+- If the main computer stops responding for 100 ms, the legs lower the body slowly and switch off 2 s later.
 - The e-stop works from the radio, the operator page and ROS.
 - Every leg has its own fuse, buck and controller, so one bad servo doesn't take the others down.
 - The pack is off at the FETs when the robot is off (about 1 µA), and plugging it in doesn't spark.

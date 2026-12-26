@@ -2,7 +2,7 @@
 
 # V.E.C.T.O.R.
 
-A hexapod that walks somewhere, lies down, switches its 18 servos off and keeps watch with a camera, lidar, GNSS and radio. Built for the [PCBWay 9th Project Design Contest](https://www.pcbway.com/activity/9th-project-design-contest.html).
+V.E.C.T.O.R. is an open-source hexapod, using SLAM for autonomous walking and built with customizable modular extension boards. Built for the [PCBWay 9th Project Design Contest](https://www.pcbway.com/activity/9th-project-design-contest.html).
 
 ![The robot from the front](docs/img/view-front.png)
 
