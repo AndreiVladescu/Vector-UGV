@@ -38,7 +38,7 @@ services:
     # the black box's bags and the compass calibration stay on the host, in /var/lib/vector
     volumes: [/dev:/dev, /var/lib/vector/blackbox:/root/.ros/blackbox, /var/lib/vector/state:/root/.ros/state, /run/vector:/run/vector:ro]
     device_cgroup_rules: ['c 204:* rmw', 'c 89:* rmw', 'c 188:* rmw']
-    # DEMO=true: the operator page demo instead (mock legs, simulated IO MCU and IMU), see software/README.md
+    # DEMO=true: the operator page demo instead (mock legs, simulated IO MCU and IMU), see Simulation in the wiki
     command: >
       bash -c "if [ \"$${DEMO}\" = true ]; then exec ros2 launch vector_bringup demo.launch.py gnss_scale:=$${DEMO_GNSS_SCALE} can_interface:=$${CAN_INTERFACE}; fi;
       exec ros2 launch vector_bringup robot.launch.py hardware:=can can_interface:=$${CAN_INTERFACE}

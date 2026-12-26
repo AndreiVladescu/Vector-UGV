@@ -29,7 +29,7 @@ Parts shared with the side boards (the NTC, BAT54J) use the same MPN. Passives h
 | 1 | Charger | BQ25798RQMR | VQFN-HR 4×4 | 4.50 | single input: VAC1/VAC2 tied to VBUS, ACDRV1/2 to GND (datasheet 7.3.5.2), no input FETs. PROG 17.4k: 1.5 MHz, 4S |
 | 1 | Inductor | XAL5030-102MEC (1 µH) | 5×5 mm | 2.50 | Coilcraft, €2–3 at Mouser and $8.40 at LCSC |
 | 1 | PD sink | CYPD3177-24LQXQ (Infineon) | QFN-24 | 1.90 | asks for 20 V, set by resistors; I2C left open (its address 0x08 is the BMS's) |
-| 1 | J-USBC | USB4125-GF-A (GCT) | SMT, horizontal | 1.00 | power only, CC1 and CC2 to the CYPD3177 (`interfaces.md`) |
+| 1 | J-USBC | USB4125-GF-A (GCT) | SMT, horizontal | 1.00 | power only, CC1 and CC2 to the CYPD3177 ([Connectors](https://github.com/AndreiVladescu/Vector-UGV/wiki/Connectors)) |
 | 1 | VBUS TVS | SMBJ20A | SMB | 0.30 | |
 | 1 | Charger wake | BSS138-7-F | SOT-23 | 0.10 | VBUS present pulls TS2 low |
 | 2 | PMID bulk | 10 µF 35 V X5R, GRM21BR6YA106KE43L | 0805 | 0.20 | C317, C320; LCSC C162422. C107 at the 3.3 V buck is the same part |
@@ -81,7 +81,7 @@ Parts shared with the side boards (the NTC, BAT54J) use the same MPN. Passives h
 | 1 | Cell NTC | B2B-PH-K-S (JST) | TH | 0.10 | 10k thermistor taped to the pack |
 | 1 | Power button | B2B-PH-K-S (JST) | TH | 0.10 | |
 | 3 | Sides, carrier | XT30PW-M (Amass) | TH | 1.50 | VBAT to both side boards and the carrier; TME |
-| 1 | J-SYSCTL | S6B-XH-A-1 (JST) | TH, horizontal | 0.25 | J102: ESTOP_N and the CM5 control lines to the carrier (`interfaces.md`) |
+| 1 | J-SYSCTL | S6B-XH-A-1 (JST) | TH, horizontal | 0.25 | J102: ESTOP_N and the CM5 control lines to the carrier ([Connectors](https://github.com/AndreiVladescu/Vector-UGV/wiki/Connectors)) |
 | 1 | J-CAN | S4B-XH-A-1 (JST) | TH, horizontal | 0.20 | J101: from the rear side board's J102, plus ESTOP_N |
 | 4 | Mounting | M2.5 | – | 0.10 | H101, H102 on the left edge, H103, H104 on the two tabs on the right |
 

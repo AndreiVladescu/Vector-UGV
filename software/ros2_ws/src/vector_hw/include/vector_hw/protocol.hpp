@@ -68,7 +68,7 @@ enum LegStateId : uint8_t { kOff, kWake, kActive, kCrouch, kCalibrate, kFault, k
 constexpr uint8_t kFaultWatchdog = 0x01, kFaultEstop = 0x02, kFaultWake = 0x04, kFaultUncalibrated = 0x08,
   kFaultBuck = 0x10, kFaultOverload = 0x20, kFaultCal = 0x40, kFaultConfig = 0x80;
 
-// Power board (node 7), see protocol/README.md.
+// Power board (node 7), see CAN protocol in the wiki.
 enum PowerStateId : uint8_t { kPowerBoot, kPowerCharge, kPowerOn, kPowerHalting, kPowerOff, kPowerFault };
 constexpr uint8_t kPwrCharger = 0x01, kPwrCharging = 0x02, kPwrEstop = 0x04, kPwrLow = 0x08;
 // Fault bits, low to high: bms, bms_comm, charger, 5v, low_cell, imbalance, config, hot.

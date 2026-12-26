@@ -6,7 +6,7 @@
 
 /* IO MCU <-> CM5 on UART2 (CM5 GPIO4/5), 1 Mbaud 8N1. A message is type, payload and a
    CRC-16/CCITT-FALSE (little endian) over type and payload, COBS-encoded and ended by a
-   zero byte. See firmware/io-node/README.md. */
+   zero byte. See IO node in the wiki. */
 
 #define LINK_VERSION 1
 #define LINK_MAX_PAYLOAD 250

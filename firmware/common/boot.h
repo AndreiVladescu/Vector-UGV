@@ -7,7 +7,7 @@
 #include "vector_can.h"
 
 /* CAN bootloader protocol. Host -> node on CAN_BOOT | node, replies on CAN_BOOT_REPLY | node,
-   byte 0 = op (reply: op | 0x80), reply byte 1 = status. See protocol/README.md. */
+   byte 0 = op (reply: op | 0x80), reply byte 1 = status. See CAN protocol in the wiki. */
 
 #define BOOT_VERSION 1
 #define BOOT_ENTER_MAGIC 0x746f6f62u /* "boot" */
