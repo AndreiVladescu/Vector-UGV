@@ -22,7 +22,7 @@ The boards are designed but not ordered yet, and the body is still to be printed
 ## Repository
 
 - `hardware/`: one KiCad project per board, with Gerbers, BOM and centroid files
-- `mechanical/`: print files (STL) and STEP
+- `mechanical/`: print files (3MF plates, STL) and STEP
 - `firmware/`: STM32C092 code for the leg, power and IO nodes, CAN bootloader
 - `software/`: ROS 2 workspace, Docker, camera and tools for the Raspberry Pi CM5 / Pi 5
 - `protocol/`: CAN message definitions
