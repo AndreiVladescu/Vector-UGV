@@ -7,6 +7,9 @@ tibia: 0.1186
 # the two body plates; the coxa servo mounts outside them count as legs
 body: {length: 0.192, width: 0.110, thickness: 0.04}
 
+# The four feet under the hull's 45 degree corners: centre (mirrored on x and y), size, underside.
+hull_feet: {x: 0.0809, y: 0.0289, length: 0.037, width: 0.012, height: 0.014, z: -0.0442}
+
 # Hip (coxa axis) position in base_link and the leg's mounting yaw.
 mounts:
   L1: {x: 0.1142, y: 0.0631, yaw: 0.7854}

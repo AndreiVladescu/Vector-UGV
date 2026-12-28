@@ -270,7 +270,7 @@ int main(int argc, char ** argv)
   p.ripple_period = arg(argc, argv, "--ripple-period", p.ripple_period);
   p.wave_period = arg(argc, argv, "--wave-period", p.wave_period);
   const double sentinel_reach = arg(argc, argv, "--sentinel-reach", 0.14);
-  const double sentinel_height = arg(argc, argv, "--sentinel-height", 0.03);
+  const double sentinel_height = arg(argc, argv, "--sentinel-height", 0.045);
   p.step_height = arg(argc, argv, "--step", p.step_height);
   p.max_stride = arg(argc, argv, "--stride", p.max_stride);
   const double mass = arg(argc, argv, "--mass", 2.5);

@@ -105,7 +105,7 @@ public:
     p.probe_depth = declare_parameter("probe_depth", p.probe_depth);
     p.touch_after = declare_parameter("touch_after", 0.7);
     contact_threshold_ = declare_parameter("contact_threshold", 0.6);
-    sentinel_height_ = declare_parameter("sentinel_height", 0.03);
+    sentinel_height_ = declare_parameter("sentinel_height", 0.045);
     sentinel_reach_ = declare_parameter("sentinel_reach", 0.14);
     stand_reach_ = p.reach;
     power_timeout_ = declare_parameter("power_timeout", 10.0);
@@ -696,7 +696,7 @@ private:
   rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr joint_sub_;
   Mode mode_ = Mode::Walk;
   rclcpp::Time mode_t_;
-  double sentinel_height_ = 0.03, power_timeout_ = 10.0, legs_active_ = 1.0;
+  double sentinel_height_ = 0.045, power_timeout_ = 10.0, legs_active_ = 1.0;
   bool down_ = false;      // body at sentinel_height instead of the standing height
   bool starting_ = false;  // start_down, and leg_power hasn't said anything yet
   double gpio_enable_ = 1.0, gpio_estop_ = 0.0;  // last values sent to leg_power

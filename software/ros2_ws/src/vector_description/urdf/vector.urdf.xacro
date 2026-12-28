@@ -31,6 +31,19 @@
   <xacro:property name="bt" value="${g['body']['thickness']}"/>
   <xacro:property name="bm" value="${mass['body']}"/>
 
+  <xacro:property name="hf" value="${g['hull_feet']}"/>
+  <xacro:macro name="hull_foot" params="sx sy">
+    <visual>
+      <origin xyz="${sx*hf['x']} ${sy*hf['y']} ${hf['z'] + hf['height']/2}" rpy="0 0 ${-sx*sy*pi/4}"/>
+      <geometry><box size="${hf['length']} ${hf['width']} ${hf['height']}"/></geometry>
+      <material name="foot"/>
+    </visual>
+    <collision>
+      <origin xyz="${sx*hf['x']} ${sy*hf['y']} ${hf['z'] + hf['height']/2}" rpy="0 0 ${-sx*sy*pi/4}"/>
+      <geometry><box size="${hf['length']} ${hf['width']} ${hf['height']}"/></geometry>
+    </collision>
+  </xacro:macro>
+
   <!-- Gazebo wants a root link without inertia -->
   <link name="base_link">
     <visual>
@@ -40,6 +53,10 @@
     <collision>
       <geometry><box size="${bl} ${bw} ${bt}"/></geometry>
     </collision>
+    <xacro:hull_foot sx="1" sy="1"/>
+    <xacro:hull_foot sx="1" sy="-1"/>
+    <xacro:hull_foot sx="-1" sy="1"/>
+    <xacro:hull_foot sx="-1" sy="-1"/>
   </link>
   <link name="body_mass">
     <inertial>
