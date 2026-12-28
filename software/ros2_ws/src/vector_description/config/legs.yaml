@@ -33,13 +33,13 @@ stand:
   reach: 0.108
   height: 0.100
 
-# Mass estimates, kg (3.38 kg with the 5 g feet; no payload). The hip servo sits on the body,
+# Mass estimates, kg (3.52 kg with the 5 g feet; no payload). The hip servo sits on the body,
 # the femur servo moves with the femur link, the tibia servo with the tibia link.
 mass:
-  body: 2.00
-  coxa_link: 0.035
-  femur_link: 0.090
-  tibia_link: 0.100
+  body: 2.01
+  coxa_link: 0.047
+  femur_link: 0.097
+  tibia_link: 0.102
 
 # Centre of mass in each link's frame, from the CAD. The LiPo behind the lidar pulls the body's back.
 com:
